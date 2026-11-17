@@ -4,10 +4,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Email Tracker — Minimal AI-Powered Gmail Summarizer and Semantic Search." />
-  <title>Email Tracker — AI Workspace</title>
+  <meta name="description" content="NexusOpsCRM — Operational intelligence platform for deal pipelines and client management." />
+  <title>NexusOpsCRM</title>
   <link rel="icon" type="image/svg+xml"
-    href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✉️</text></svg>" />
+    href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='16' fill='%232563eb'/><text y='.82em' x='18' font-size='70' font-family='sans-serif' font-weight='bold' fill='white'>N</text></svg>" />
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <!-- jsPDF Library for exporting notes to PDF -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <!-- SheetJS Library for importing and viewing Excel/CSV workbooks -->
@@ -18,21 +22,18 @@
   <div id="notification-center" class="notification-center"></div>
   <div id="root">
 
-    <!-- ═══════════════════════════════════════════════════════
-         UNIFIED TOP HEADER (Always Visible)
-    ═══════════════════════════════════════════════════════ -->
+    <!-- ────────────────────────────────────────────────────────
+         TOP HEADER
+         ──────────────────────────────────────────────────────── -->
     <header class="app-header">
       <div class="header-inner">
         <div class="logo">
-          <!-- Hamburger Button for navigation drawer -->
           <button id="hamburger-btn" class="btn btn-ghost"
-            style="padding: 6px; font-size: 18px; margin-right: 8px; display: none;">☰</button>
-          <div class="logo-icon">✉</div>
+            style="padding: 4px 8px; font-size: 16px; margin-right: 4px; display: none;" title="Toggle navigation"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+          <div class="logo-icon">N</div>
           <span class="logo-text">NexusOpsCRM</span>
-          <span class="logo-badge">v1.2</span>
         </div>
 
-        <!-- Header Right: Logged out / Logged in states -->
         <div class="header-right">
           <div id="header-guest" class="header-status">
             <span class="status-dot"></span>
@@ -40,13 +41,16 @@
           </div>
 
           <div id="header-user" class="user-info hidden">
-            <button id="open-compose-btn" class="btn btn-primary" style="padding: 6px 14px; font-size: 13px;">
-              ✉️ Compose
+            <button id="open-compose-btn" class="btn btn-secondary btn-sm">
+              Compose
+            </button>
+            <button id="manual-sync-btn" class="btn btn-secondary btn-sm" title="Synchronize Inbox">
+              Sync
             </button>
             <div class="notification-bell-container" style="position: relative;">
               <button id="notification-bell-btn" class="btn btn-ghost"
-                style="padding: 6px; font-size: 16px; position: relative;">
-                🔔<span id="notification-badge" class="notification-badge hidden">0</span>
+                style="padding: 4px 6px; font-size: 15px; position: relative;" title="Reply Alerts">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span id="notification-badge" class="notification-badge hidden">0</span>
               </button>
               <div id="notification-dropdown" class="notification-dropdown hidden">
                 <div class="notification-dropdown-header">
@@ -57,136 +61,181 @@
                 </div>
               </div>
             </div>
-            <!-- Settings Gear Button -->
             <button id="settings-gear-btn" class="btn btn-ghost"
-              style="padding: 6px; font-size: 16px; margin-right: 4px;"
-              title="System Cleanliness & Diagnostics">⚙️</button>
+              style="padding: 4px 6px; font-size: 15px;"
+              title="System Settings"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
             <img id="user-avatar" src="" alt="User avatar" />
             <div class="user-details">
               <span id="user-name"></span>
               <span id="user-email"></span>
             </div>
-            <button id="sign-out-btn" class="btn btn-ghost">Sign out</button>
+            <button id="sign-out-btn" class="btn btn-ghost btn-sm">Sign out</button>
           </div>
         </div>
       </div>
     </header>
 
-    <!-- ═══════════════════════════════════════════════════════
-         MAIN CONTAINER
-    ═══════════════════════════════════════════════════════ -->
-    <div class="main-container">
-
-      <!-- ── LOGIN SECTION ── -->
-      <section id="login-section" class="hero-section">
-        <div class="hero-card">
-          <div class="hero-header-badge">✦ SAAS CRM & OPERATIONS WORKSPACE</div>
-          <h1 class="hero-title">NexusOpsCRM Workspace</h1>
-          <p class="hero-subtitle">
-            Ingest customer leads, convert emails to operational Kanban task cards, manage contact spreadsheets, and
-            execute hybrid semantic-lexical vector search queries.
-          </p>
-
-          <div class="features-grid">
-            <div class="feature-item">
-              <div class="feature-icon-box">👥</div>
-              <div class="feature-content">
-                <h3>Lead Directory</h3>
-                <p>Ingest & import clients</p>
-              </div>
-            </div>
-            <div class="feature-item">
-              <div class="feature-icon-box">📋</div>
-              <div class="feature-content">
-                <h3>Kanban Board</h3>
-                <p>Manage operations pipeline</p>
-              </div>
-            </div>
-            <div class="feature-item">
-              <div class="feature-icon-box">🔍</div>
-              <div class="feature-content">
-                <h3>Hybrid Search</h3>
-                <p>FAISS + TF-IDF matches</p>
-              </div>
-            </div>
-          </div>
-
-          <div class="hero-action">
-            <button id="sign-in-btn" class="btn btn-primary btn-hero">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path
-                  d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                  fill="currentColor" />
-                <path
-                  d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                  fill="currentColor" />
-                <path
-                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"
-                  fill="currentColor" />
-                <path
-                  d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-                  fill="currentColor" />
-              </svg>
-              Continue with Google
-            </button>
-          </div>
+    <!-- ────────────────────────────────────────────────────────
+         LOGIN SECTION — Minimal Enterprise Card
+         ──────────────────────────────────────────────────────── -->
+    <section id="login-section" class="login-screen">
+      <div class="login-card">
+        <div class="login-logo">
+          <div class="login-logo-mark">N</div>
+          <span class="login-logo-name">NexusOpsCRM</span>
         </div>
-      </section>
+        <h1 class="login-heading">Sign in to workspace</h1>
+        <p class="login-sub">Operational intelligence platform for deal pipelines and client management.</p>
 
-      <!-- ── APP SECTION ── -->
-      <div id="app-section" class="app-view hidden">
+        <button id="sign-in-btn" class="btn btn-google">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path
+              d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+              fill="#4285F4" />
+            <path
+              d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+              fill="#34A853" />
+            <path
+              d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"
+              fill="#FBBC05" />
+            <path
+              d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+              fill="#EA4335" />
+          </svg>
+          Continue with Google
+        </button>
 
-        <!-- ── SIDEBAR NAV DRAWER ── -->
-        <div id="sidebar-drawer" class="sidebar-drawer hidden">
-          <div class="drawer-header"
-            style="display:flex; justify-content:space-between; align-items:center; padding:16px; border-bottom:1px solid var(--border-subtle);">
-            <h3 style="margin:0; font-size:15px; font-weight:700; color:var(--text-primary);">Navigation</h3>
-            <button id="close-drawer-btn" class="close-btn"
-              style="background:transparent; border:none; color:var(--text-muted); font-size:20px; cursor:pointer;">&times;</button>
-          </div>
-          <div class="drawer-content" style="padding:10px 0;">
-            <div class="drawer-nav-list" style="display:flex; flex-direction:column; gap:6px;">
-              <button class="drawer-nav-item tab-btn active" data-tab="inbox"
-                style="text-align:left; width:100%; padding:10px 16px; background:transparent; border:none; color:var(--text-secondary); cursor:pointer; font-size:13.5px; border-left:3px solid transparent;">📥
-                Inbox</button>
-              <button class="drawer-nav-item tab-btn" data-tab="pipeline"
-                style="text-align:left; width:100%; padding:10px 16px; background:transparent; border:none; color:var(--text-secondary); cursor:pointer; font-size:13.5px; border-left:3px solid transparent;">💼
-                Client Pipeline</button>
-              <button class="drawer-nav-item tab-btn" data-tab="profiles"
-                style="text-align:left; width:100%; padding:10px 16px; background:transparent; border:none; color:var(--text-secondary); cursor:pointer; font-size:13.5px; border-left:3px solid transparent;">👥
-                Client Profiles</button>
-              <button class="drawer-nav-item tab-btn" data-tab="kanban"
-                style="text-align:left; width:100%; padding:10px 16px; background:transparent; border:none; color:var(--text-secondary); cursor:pointer; font-size:13.5px; border-left:3px solid transparent;">📋
-                Operations Board</button>
-              <button class="drawer-nav-item tab-btn" data-tab="summaries"
-                style="text-align:left; width:100%; padding:10px 16px; background:transparent; border:none; color:var(--text-secondary); cursor:pointer; font-size:13.5px; border-left:3px solid transparent;">🗂
-                Stored Summaries</button>
-              <button class="drawer-nav-item tab-btn" data-tab="search"
-                style="text-align:left; width:100%; padding:10px 16px; background:transparent; border:none; color:var(--text-secondary); cursor:pointer; font-size:13.5px; border-left:3px solid transparent;">🔍
-                Semantic Search</button>
-              <button class="drawer-nav-item tab-btn" data-tab="logs"
-                style="text-align:left; width:100%; padding:10px 16px; background:transparent; border:none; color:var(--text-secondary); cursor:pointer; font-size:13.5px; border-left:3px solid transparent;">📋
-                Audit Trail</button>
-              <button class="drawer-nav-item tab-btn" data-tab="scratchpad"
-                style="text-align:left; width:100%; padding:10px 16px; background:transparent; border:none; color:var(--text-secondary); cursor:pointer; font-size:13.5px; border-left:3px solid transparent;">📝
-                Scratchpad</button>
-              <button class="drawer-nav-item tab-btn" data-tab="spreadsheet"
-                style="text-align:left; width:100%; padding:10px 16px; background:transparent; border:none; color:var(--text-secondary); cursor:pointer; font-size:13.5px; border-left:3px solid transparent;">📊
-                Spreadsheet</button>
-              <button class="drawer-nav-item tab-btn" data-tab="calendar"
-                style="text-align:left; width:100%; padding:10px 16px; background:transparent; border:none; color:var(--text-secondary); cursor:pointer; font-size:13.5px; border-left:3px solid transparent;">📅
-                Scheduling</button>
-              <button class="drawer-nav-item tab-btn" data-tab="documents"
-                style="text-align:left; width:100%; padding:10px 16px; background:transparent; border:none; color:var(--text-secondary); cursor:pointer; font-size:13.5px; border-left:3px solid transparent;">📁
-                R2 Cloud Documents</button>
-            </div>
-          </div>
+        <div class="login-divider"></div>
+        <div class="login-footer-note">Enterprise access protected by Google OAuth 2.0</div>
+      </div>
+    </section>
+
+    <!-- ────────────────────────────────────────────────────────
+         APP SECTION — Sidebar Navigation + Content Area
+         ──────────────────────────────────────────────────────── -->
+    <div id="app-section" class="app-view hidden">
+
+      <!-- Persistent Left Sidebar Navigation -->
+      <aside class="sidebar-nav">
+        <div class="sidebar-section">
+          <span class="sidebar-section-label">Pipeline &amp; Clients</span>
+          <button class="nav-item tab-btn active" data-tab="pipeline">
+            <span class="nav-item-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M18 9l-5 5-4-4-3 3"/></svg></span>
+            <span>Pipeline Intelligence</span>
+          </button>
+          <button class="nav-item tab-btn" data-tab="profiles">
+            <span class="nav-item-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+            <span>Client Directory</span>
+          </button>
         </div>
 
-        <div id="drawer-backdrop" class="drawer-backdrop hidden"
-          style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:998;">
+        <div class="nav-divider"></div>
+
+        <div class="sidebar-section">
+          <span class="sidebar-section-label">Communications</span>
+          <button class="nav-item tab-btn" data-tab="inbox">
+            <span class="nav-item-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg></span>
+            <span>Inbox &amp; Messages</span>
+          </button>
         </div>
-        <!-- Fetch Controls Bar -->
+
+        <div class="nav-divider"></div>
+
+        <div class="sidebar-section">
+          <span class="sidebar-section-label">Operations</span>
+          <button class="nav-item tab-btn" data-tab="kanban">
+            <span class="nav-item-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg></span>
+            <span>Operations Board</span>
+          </button>
+          <button class="nav-item tab-btn" data-tab="calendar">
+            <span class="nav-item-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
+            <span>Calendar</span>
+          </button>
+          <button class="nav-item tab-btn" data-tab="logs">
+            <span class="nav-item-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
+            <span>Activity Logs</span>
+          </button>
+        </div>
+
+        <div class="nav-divider"></div>
+
+        <div class="sidebar-section">
+          <span class="sidebar-section-label">Intelligence</span>
+          <button class="nav-item tab-btn" data-tab="search">
+            <span class="nav-item-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
+            <span>Semantic Search</span>
+          </button>
+          <button class="nav-item tab-btn" data-tab="summaries">
+            <span class="nav-item-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span>
+            <span>Stored Summaries</span>
+          </button>
+          <button class="nav-item tab-btn" data-tab="documents">
+            <span class="nav-item-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span>
+            <span>Cloud Documents</span>
+          </button>
+        </div>
+
+        <div class="nav-divider"></div>
+
+        <div class="sidebar-section">
+          <span class="sidebar-section-label">Workspace</span>
+          <button class="nav-item tab-btn" data-tab="scratchpad">
+            <span class="nav-item-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></span>
+            <span>Scratchpad</span>
+          </button>
+          <button class="nav-item tab-btn" data-tab="spreadsheet">
+            <span class="nav-item-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg></span>
+            <span>Spreadsheet</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Mobile Navigation Drawer Overlay (for smaller screens) -->
+      <div id="sidebar-drawer" class="sidebar-drawer hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; border-bottom:1px solid var(--border-default);">
+          <span style="font-size:13px; font-weight:600; color:var(--text-primary);">Navigation</span>
+          <button id="close-drawer-btn" class="close-btn" style="font-size:18px;">&times;</button>
+        </div>
+        <div style="padding:8px 0; overflow-y:auto; display:flex; flex-direction:column; gap:2px;">
+          <button class="drawer-nav-item tab-btn active" data-tab="pipeline"><span class="nav-item-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M18 9l-5 5-4-4-3 3"/></svg></span><span>Pipeline</span></button>
+          <button class="drawer-nav-item tab-btn" data-tab="profiles"><span class="nav-item-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span>Client Directory</span></button>
+          <button class="drawer-nav-item tab-btn" data-tab="inbox"><span class="nav-item-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg></span><span>Inbox</span></button>
+          <button class="drawer-nav-item tab-btn" data-tab="kanban"><span class="nav-item-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg></span><span>Operations Board</span></button>
+          <button class="drawer-nav-item tab-btn" data-tab="calendar"><span class="nav-item-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span><span>Calendar</span></button>
+          <button class="drawer-nav-item tab-btn" data-tab="logs"><span class="nav-item-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span><span>Activity Logs</span></button>
+          <button class="drawer-nav-item tab-btn" data-tab="search"><span class="nav-item-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span><span>Semantic Search</span></button>
+          <button class="drawer-nav-item tab-btn" data-tab="summaries"><span class="nav-item-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span><span>Stored Summaries</span></button>
+          <button class="drawer-nav-item tab-btn" data-tab="documents"><span class="nav-item-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span><span>Cloud Documents</span></button>
+          <button class="drawer-nav-item tab-btn" data-tab="scratchpad"><span class="nav-item-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></span><span>Scratchpad</span></button>
+          <button class="drawer-nav-item tab-btn" data-tab="spreadsheet"><span class="nav-item-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg></span><span>Spreadsheet</span></button>
+        </div>
+      </div>
+      <div id="drawer-backdrop" class="drawer-backdrop hidden"
+        style="position:fixed; top:48px; left:0; width:100%; height:calc(100% - 48px); background:rgba(0,0,0,0.5); z-index:998;">
+      </div>
+
+      <!-- Compatibility fallback container for priority tabs / overflow elements -->
+      <div class="hidden" id="priority-tabs-bar">
+        <button id="tab-overflow-btn"></button>
+        <div id="tab-overflow-dropdown"></div>
+      </div>
+
+      <!-- Main Content Area -->
+      <main class="content-area">
+
+        <!-- Global Pipeline Search & Command Quick Bar -->
+        <div class="centered-command-bar-wrapper">
+          <div class="centered-command-bar">
+            <span class="command-bar-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
+            <input type="text" id="global-command-input" placeholder="Query pipeline deals, client status, or press Ctrl+K..." />
+            <div class="command-bar-keys"><span class="key-pill">Ctrl</span><span class="key-pill">K</span></div>
+            <button id="global-command-run-btn" class="command-bar-btn">Ask AI</button>
+          </div>
+        </div>
+
+<!-- Tab Panel: Inbox -->
+        <div id="tab-inbox" class="tab-panel" role="tabpanel">
+          <!-- Fetch Controls Bar -->
         <div class="fetch-panel">
           <div class="filter-group">
             <label for="sender-filter">Filter by sender:</label>
@@ -226,52 +275,11 @@
               Fetch Emails
             </button>
             <button id="summarize-all-btn" class="btn btn-secondary" disabled>
-              ✦ Summarize All
+              Summarize All
             </button>
           </div>
         </div>
 
-        <!-- Navigation Tabs (Priority Plus layout) -->
-        <div class="tabs" role="tablist" id="priority-tabs-bar" style="position:relative;">
-          <div class="visible-tabs" style="display:flex; gap:6px; flex-wrap:nowrap;">
-            <button class="tab-btn active" data-tab="inbox" role="tab">📥 Inbox</button>
-            <button class="tab-btn" data-tab="pipeline" role="tab">💼 Client Pipeline</button>
-            <button class="tab-btn" data-tab="profiles" role="tab">👥 Client Profiles</button>
-            <button class="tab-btn" data-tab="kanban" role="tab">📋 Operations Board</button>
-            <button class="tab-btn" data-tab="summaries" role="tab">🗂 Stored Summaries</button>
-            <button class="tab-btn" data-tab="search" role="tab">🔍 Semantic Search</button>
-          </div>
-          <!-- Overflow Dropdown Trigger -->
-          <div class="tab-overflow-container" style="position:relative; display:inline-block; margin-left: 6px;">
-            <button id="tab-overflow-btn" class="tab-btn"
-              style="background:rgba(0,0,0,0.15); border:1px solid var(--border-subtle); padding:6px 12px; height:34px;"
-              title="More views">More ▾</button>
-            <div id="tab-overflow-dropdown" class="tab-overflow-dropdown hidden"
-              style="position:absolute; top:38px; right:0; background:var(--bg-surface); border:1px solid var(--border-focus); border-radius:var(--radius-md); box-shadow:0 8px 24px rgba(0,0,0,0.3); z-index:999; display:flex; flex-direction:column; min-width:180px; padding:6px 0;">
-              <button class="tab-btn dropdown-item" data-tab="logs" role="tab"
-                style="text-align:left; width:100%; padding:8px 16px; background:transparent; border:none; cursor:pointer;">📋
-                Audit Trail</button>
-              <button class="tab-btn dropdown-item" data-tab="scratchpad" role="tab"
-                style="text-align:left; width:100%; padding:8px 16px; background:transparent; border:none; cursor:pointer;">📝
-                Scratchpad</button>
-              <button class="tab-btn dropdown-item" data-tab="spreadsheet" role="tab"
-                style="text-align:left; width:100%; padding:8px 16px; background:transparent; border:none; cursor:pointer;">📊
-                Spreadsheet</button>
-              <button class="tab-btn dropdown-item" data-tab="calendar" role="tab"
-                style="text-align:left; width:100%; padding:8px 16px; background:transparent; border:none; cursor:pointer;">📅
-                Scheduling</button>
-              <button class="tab-btn dropdown-item" data-tab="documents" role="tab"
-                style="text-align:left; width:100%; padding:8px 16px; background:transparent; border:none; cursor:pointer;">📁
-                R2 Cloud Documents</button>
-            </div>
-          </div>
-          <button id="manual-sync-btn" class="btn btn-secondary"
-            style="margin-left: auto; padding: 6px 12px; height: 34px; font-size: 12.5px; border-radius: var(--radius-sm);">🔄
-            Sync Inbox</button>
-        </div>
-
-        <!-- Tab Panel: Inbox -->
-        <div id="tab-inbox" class="tab-panel active" role="tabpanel">
           <div class="panel-header">
             <div>
               <h2>Fetched Emails</h2>
@@ -280,7 +288,7 @@
           </div>
           <div id="email-list">
             <div class="empty-state">
-              <div class="empty-icon">📭</div>
+              
               <p>Enter a sender filter above and click "Fetch Emails" to get started.</p>
             </div>
           </div>
@@ -290,14 +298,14 @@
         <div id="tab-profiles" class="tab-panel" role="tabpanel">
           <div class="panel-header">
             <div>
-              <h2>👥 Client Directory</h2>
+              <h2>Client Directory</h2>
               <p>Import from spreadsheets, execute custom column queries, and manage client profiles.</p>
             </div>
             <div style="display:flex; gap:10px; align-items:center;">
               <button id="crm-clear-import-btn" class="btn btn-secondary btn-sm" style="display:none;">Clear Imported
                 Database</button>
               <label class="btn btn-primary btn-sm" style="margin:0; cursor:pointer;">
-                📂 Import Spreadsheet
+                Import Spreadsheet
                 <input id="crm-file-input" type="file" accept=".xlsx,.xls,.csv" style="display:none;" />
               </label>
             </div>
@@ -306,7 +314,7 @@
           <!-- Dropzone Importer Zone (Hidden unless database empty or requested) -->
           <div id="crm-import-dropzone" class="excel-dropzone"
             style="margin-bottom:16px; border: 2px dashed var(--border-subtle); padding:20px; border-radius:var(--radius-lg); text-align:center; background:rgba(0,0,0,0.1); cursor:pointer;">
-            <div style="font-size:24px; margin-bottom:6px;">📊</div>
+            
             <div style="font-weight:600; font-size:13.5px; margin-bottom:4px;">Drag & Drop Client Spreadsheet here</div>
             <div style="font-size:11.5px; color:var(--text-muted);">Supports .xlsx, .xls, and .csv columns (Client Name,
               Client Email, Phone, Company Name, Status...)</div>
@@ -319,7 +327,7 @@
                 <div class="select-wrapper">
                   <select id="crm-column-filter"
                     style="width:100%; padding:6px; font-size:12.5px; background:var(--bg-elevated); border:1px solid var(--border-subtle); border-radius:var(--radius-sm); color:var(--text-primary);">
-                    <option value="all">🔍 Search All Columns</option>
+                    <option value="all">Search All Columns</option>
                     <option value="name">Client Name</option>
                     <option value="email">Client Email</option>
                     <option value="company">Company Name</option>
@@ -336,7 +344,7 @@
                 style="margin-top:4px; display:flex; flex-direction:column; gap:6px; border-bottom:1px solid var(--border-subtle); padding-bottom:10px;">
                 <div
                   style="font-size:11.5px; font-weight:700; color:var(--text-muted); text-transform:uppercase; margin-bottom:2px;">
-                  🕒 Import History Logs</div>
+                  Import History Logs</div>
                 <div id="crm-history-list"
                   style="display:flex; flex-direction:column; gap:6px; max-height:180px; overflow-y:auto;">
                   <div style="font-size:11.5px; color:var(--text-muted);">No logs yet.</div>
@@ -350,7 +358,7 @@
             </div>
             <div id="profile-detail-card" class="crm-detail-view">
               <div class="empty-state">
-                <div class="empty-icon">👥</div>
+                
                 <p>Select a client from the directory sidebar to view full profiles, contact numbers, industry stats,
                   and past communication logs.</p>
               </div>
@@ -362,7 +370,7 @@
         <div id="tab-kanban" class="tab-panel" role="tabpanel">
           <div class="panel-header">
             <div>
-              <h2>📋 Operations Board</h2>
+              <h2>Operations Board</h2>
               <p>Manage and track email follow-ups and active tasks on a visual status board.</p>
             </div>
             <button id="add-kanban-task-btn" class="btn btn-primary">+ Add Custom Task</button>
@@ -386,7 +394,7 @@
             </div>
             <div id="stat-grievances-card" class="glass-card"
               style="padding:14px; display:flex; flex-direction:column; gap:4px; border:1px solid var(--border-subtle); transition: all 0.3s ease;">
-              <span style="font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">⚠️
+              <span style="font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">
                 Active Grievance Tickets</span>
               <span id="stat-active-grievances"
                 style="font-size:24px; font-weight:800; color:var(--text-primary);">0</span>
@@ -425,7 +433,7 @@
             style="margin-top:20px; display:flex; flex-direction:column; gap:16px; border:1px solid var(--border-subtle); border-radius:var(--radius-lg); background:var(--bg-surface); padding:20px; transition: all 0.3s ease; width:100%;">
             <div
               style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border-subtle); padding-bottom:12px;">
-              <h3 style="margin:0; font-size:16px; font-weight:700; color:var(--text-primary);">⚠️ Client Tickets &
+              <h3 style="margin:0; font-size:16px; font-weight:700; color:var(--text-primary);">Client Tickets &
                 Grievance Inspector</h3>
               <button id="close-ledger-pane-btn" class="btn btn-ghost btn-sm"
                 style="padding: 4px 10px; font-size:14px;">&times; Close List</button>
@@ -434,9 +442,9 @@
             <!-- Two Main Sub-Tabs (Grievance Ledger vs Client Associated Tasks) -->
             <div style="display:flex; gap:12px; border-bottom:1px solid var(--border-subtle); padding-bottom:10px;">
               <button id="ledger-main-tab-grievances" class="btn btn-secondary btn-sm active"
-                style="font-weight:700; border-radius:4px; padding:6px 16px;">⚠️ Grievance Tickets</button>
+                style="font-weight:700; border-radius:4px; padding:6px 16px;">Grievance Tickets</button>
               <button id="ledger-main-tab-tasks" class="btn btn-secondary btn-sm"
-                style="font-weight:600; border-radius:4px; padding:6px 16px; background:transparent; border-color:var(--border-subtle); color:var(--text-muted);">📋
+                style="font-weight:600; border-radius:4px; padding:6px 16px; background:transparent; border-color:var(--border-subtle); color:var(--text-muted);">
                 Client Associated Tasks</button>
             </div>
 
@@ -445,10 +453,10 @@
               <!-- Tab switches for Active vs Inactive tickets -->
               <div style="display:flex; gap:8px; border-bottom:1px solid var(--border-subtle); padding-bottom:8px;">
                 <button id="ledger-tab-active" class="btn btn-secondary btn-sm"
-                  style="border-radius:12px; font-weight:700; background:rgba(244,63,94,0.1); color:#f43f5e; border-color:rgba(244,63,94,0.3);">🔴
+                  style="border-radius:12px; font-weight:700; background:rgba(244,63,94,0.1); color:#f43f5e; border-color:rgba(244,63,94,0.3);">
                   Active Tickets / Grievances</button>
                 <button id="ledger-tab-inactive" class="btn btn-secondary btn-sm"
-                  style="border-radius:12px; font-weight:600; border-color:var(--border-subtle); color:var(--text-muted); background:transparent;">🟢
+                  style="border-radius:12px; font-weight:600; border-color:var(--border-subtle); color:var(--text-muted); background:transparent;">
                   Resolved / Inactive Tickets</button>
               </div>
 
@@ -480,7 +488,7 @@
             </div>
             <div style="display:flex; gap:10px; align-items:center;">
               <button id="btn-goto-documents" class="btn btn-secondary" style="display:flex; align-items:center; gap:6px;">
-                📁 R2 Cloud Documents
+                Cloud Documents
               </button>
               <button id="refresh-summaries-btn" class="btn btn-secondary">
                 ↻ Refresh
@@ -489,7 +497,7 @@
           </div>
           <div id="summaries-grid">
             <div class="empty-state">
-              <div class="empty-icon">🗂️</div>
+              
               <p>No summaries yet. Fetch emails and click summarize.</p>
             </div>
           </div>
@@ -505,7 +513,7 @@
           </div>
           <div class="search-bar">
             <div class="input-wrapper">
-              <span class="input-icon">🔍</span>
+              <span class="input-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
               <input id="search-input" type="search" placeholder='e.g. "payment confirmation" or "project updates"' />
             </div>
             <div class="select-wrapper" style="min-width: 130px;">
@@ -529,7 +537,7 @@
             <div id="search-other-matches-list"></div>
 
             <div class="empty-state" id="search-initial-empty">
-              <div class="empty-icon">🔍</div>
+              
               <p>Type a query above to search your summarized email index.</p>
             </div>
           </div>
@@ -549,7 +557,7 @@
           <div class="logs-container">
             <div id="logs-list" class="logs-list">
               <div class="empty-state">
-                <div class="empty-icon">📋</div>
+                
                 <p>Loading activity logs...</p>
               </div>
             </div>
@@ -566,13 +574,13 @@
             <div style="display:flex; gap:8px;">
               <input type="file" id="scratchpad-image-loader" accept="image/png, image/jpeg" style="display:none;" />
               <button id="scratchpad-import-image-btn" class="btn btn-secondary">
-                🖼️ Import Image
+                Import Image
               </button>
               <button id="export-pdf-btn" class="btn btn-secondary">
-                📄 Export PDF
+                Export PDF
               </button>
               <button id="save-scratchpad-btn" class="btn btn-primary">
-                💾 Save Notes
+                Save Notes
               </button>
             </div>
           </div>
@@ -596,7 +604,7 @@
             <div style="display:flex; gap:8px;">
               <input type="file" id="excel-file-loader" accept=".xlsx, .xls, .csv" style="display:none;" />
               <button id="excel-import-btn" class="btn btn-primary">
-                📂 Import Spreadsheet File
+                Import Spreadsheet
               </button>
             </div>
           </div>
@@ -608,7 +616,7 @@
               style="flex:1; max-width:280px; background:var(--bg-surface); border:1px solid var(--border-subtle); border-radius:var(--radius-md); padding:14px; display:flex; flex-direction:column; gap:12px; overflow-y:auto;">
               <h3
                 style="font-size:13px; font-weight:700; border-bottom:1px solid var(--border-subtle); padding-bottom:8px; margin:0; display:flex; align-items:center; gap:6px;">
-                🕒 Import History Logs</h3>
+                Import History Logs</h3>
               <div id="spreadsheet-history-list" style="display:flex; flex-direction:column; gap:8px;">
                 <div style="font-size:12px; color:var(--text-muted);">No spreadsheets imported yet.</div>
               </div>
@@ -619,7 +627,7 @@
               <!-- Drag & Drop Upload Zone -->
               <div id="excel-drop-zone"
                 style="border:2px dashed var(--border-subtle); border-radius:var(--radius-md); padding:60px 40px; text-align:center; background:rgba(255,255,255,0.01); transition:background 0.2s; cursor:pointer;">
-                <div style="font-size:32px; margin-bottom:8px;">📊</div>
+                
                 <div style="font-size:14px; font-weight:600; color:var(--text-primary);">Drag & drop your Excel (.xlsx,
                   .xls) or CSV file here</div>
                 <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">or click "Import Spreadsheet File"
@@ -648,7 +656,7 @@
         <div id="tab-calendar" class="tab-panel" role="tabpanel">
           <div class="panel-header">
             <div>
-              <h2>📅 Interactive Workspace Calendar</h2>
+              <h2>Interactive Workspace Calendar</h2>
               <p>Plan tasks, schedule action items, and manage platform reminders.</p>
             </div>
             <div style="display:flex; gap:12px; align-items:center;">
@@ -660,11 +668,11 @@
                 <option value="deadline">Project Deadline</option>
                 <option value="strategy">Strategy Session</option>
               </select>
-              <button id="calendar-prev-month-btn" class="btn btn-secondary btn-sm">◀ Prev</button>
+              <button id="calendar-prev-month-btn" class="btn btn-secondary btn-sm">Prev</button>
               <span id="calendar-month-year-label"
                 style="font-size:16px; font-weight:600; min-width:140px; text-align:center;"></span>
-              <button id="calendar-next-month-btn" class="btn btn-secondary btn-sm">Next ▶</button>
-              <button id="calendar-add-event-btn" class="btn btn-primary btn-sm">➕ Add Event</button>
+              <button id="calendar-next-month-btn" class="btn btn-secondary btn-sm">Next</button>
+              <button id="calendar-add-event-btn" class="btn btn-primary btn-sm">Add Event</button>
             </div>
           </div>
           <div class="calendar-workspace"
@@ -707,12 +715,12 @@
         <div id="tab-documents" class="tab-panel" role="tabpanel">
           <div class="panel-header">
             <div>
-              <h2>📁 Cloudflare R2 Document Vault</h2>
+              <h2>Document Vault</h2>
               <p>Archived incoming email attachments and outgoing sent files with multi-tenant zero-egress cloud storage.</p>
             </div>
             <div style="display:flex; gap:10px; align-items:center;">
               <button id="sync-r2-inbox-btn" class="btn btn-secondary" title="Sync attachments from your Gmail inbox into Cloudflare R2">
-                🔄 Sync Inbox Files
+                Sync Inbox Files
               </button>
               <button id="refresh-r2-docs-btn" class="btn btn-primary">
                 ↻ Refresh Vault
@@ -723,19 +731,19 @@
           <!-- Document Stats Cards -->
           <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-bottom:20px;">
             <div class="glass-card" style="padding:14px; border:1px solid var(--border-subtle); display:flex; flex-direction:column; gap:4px;">
-              <span style="font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">📦 Total Stored Files</span>
+              <span style="font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Total Stored Files</span>
               <span id="stat-r2-total" style="font-size:24px; font-weight:800; color:var(--text-primary);">0</span>
             </div>
             <div class="glass-card" style="padding:14px; border:1px solid var(--border-subtle); display:flex; flex-direction:column; gap:4px;">
-              <span style="font-size:11px; font-weight:700; color:#34d399; text-transform:uppercase;">📥 Received (Incoming)</span>
+              <span style="font-size:11px; font-weight:700; color:#34d399; text-transform:uppercase;">Received (Incoming)</span>
               <span id="stat-r2-incoming" style="font-size:24px; font-weight:800; color:#34d399;">0</span>
             </div>
             <div class="glass-card" style="padding:14px; border:1px solid var(--border-subtle); display:flex; flex-direction:column; gap:4px;">
-              <span style="font-size:11px; font-weight:700; color:#60a5fa; text-transform:uppercase;">📤 Sent (Outgoing)</span>
+              <span style="font-size:11px; font-weight:700; color:#60a5fa; text-transform:uppercase;">Sent (Outgoing)</span>
               <span id="stat-r2-outgoing" style="font-size:24px; font-weight:800; color:#60a5fa;">0</span>
             </div>
             <div class="glass-card" style="padding:14px; border:1px solid var(--border-subtle); display:flex; flex-direction:column; gap:4px;">
-              <span style="font-size:11px; font-weight:700; color:#a78bfa; text-transform:uppercase;">⚡ Cloudflare R2 Egress</span>
+              <span style="font-size:11px; font-weight:700; color:#a78bfa; text-transform:uppercase;">Zero Egress Cost</span>
               <span style="font-size:18px; font-weight:800; color:#a78bfa;">$0 Free Bandwidth</span>
             </div>
           </div>
@@ -745,20 +753,20 @@
             <!-- Direction Filters -->
             <div style="display:flex; gap:8px; align-items:center;">
               <button class="btn btn-secondary btn-sm r2-dir-filter active" data-dir="all" style="font-weight:700; padding:6px 14px; border-radius:6px;">All Files</button>
-              <button class="btn btn-secondary btn-sm r2-dir-filter" data-dir="incoming" style="font-weight:600; padding:6px 14px; border-radius:6px; color:#34d399;">📥 Received</button>
-              <button class="btn btn-secondary btn-sm r2-dir-filter" data-dir="outgoing" style="font-weight:600; padding:6px 14px; border-radius:6px; color:#60a5fa;">📤 Sent</button>
+              <button class="btn btn-secondary btn-sm r2-dir-filter" data-dir="incoming" style="font-weight:600; padding:6px 14px; border-radius:6px; color:#34d399;">Received</button>
+              <button class="btn btn-secondary btn-sm r2-dir-filter" data-dir="outgoing" style="font-weight:600; padding:6px 14px; border-radius:6px; color:#60a5fa;">Sent</button>
             </div>
 
             <!-- Email Filter & Filename Search -->
             <div style="display:flex; gap:10px; align-items:center; flex:1; max-width:650px; min-width:280px;">
               <div class="input-wrapper" style="flex:1;">
-                <span class="input-icon">👤</span>
+                
                 <input id="r2-email-filter-input" list="r2-known-emails-datalist" type="search" placeholder="Filter by email address (sender or receiver)..." style="width:100%; padding:8px 12px 8px 34px; font-size:13px;" />
                 <datalist id="r2-known-emails-datalist"></datalist>
               </div>
 
               <div class="input-wrapper" style="flex:1;">
-                <span class="input-icon">🔍</span>
+                <span class="input-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
                 <input id="r2-search-input" type="search" placeholder="Search filename or subject..." style="width:100%; padding:8px 12px 8px 34px; font-size:13px;" />
               </div>
             </div>
@@ -767,21 +775,21 @@
           <!-- Documents Grid Container -->
           <div id="r2-documents-grid" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap:16px;">
             <div class="empty-state" style="grid-column: 1 / -1;">
-              <div class="empty-icon">📁</div>
+              
               <p>Loading files stored in Cloudflare R2...</p>
             </div>
           </div>
         </div>
 
         <!-- Dedicated Client Pipeline & Living Incident Intelligence Tab -->
-        <div id="tab-pipeline" class="tab-panel" role="tabpanel">
+        <div id="tab-pipeline" class="tab-panel active" role="tabpanel">
           
           <!-- Pipeline Header & High-Level Metrics -->
           <div class="glass-card" style="padding: 20px 24px; margin-bottom: 20px; border: 1px solid var(--border-subtle);">
             <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 18px;">
               <div>
                 <h2 style="font-size: 18px; font-weight: 700; color: var(--text-primary); margin: 0 0 4px 0; display: flex; align-items: center; gap: 8px;">
-                  <span>💼</span> Client Pipeline & Living Intelligence
+                  <span>Pipeline Intelligence</span>
                 </h2>
                 <p style="font-size: 12.5px; color: var(--text-muted); margin: 0;">
                   Natural language incident tracking, stateful deal progression, and contextual sales analytics.
@@ -789,10 +797,10 @@
               </div>
               <div style="display: flex; gap: 10px; align-items: center;">
                 <button id="pipeline-refresh-btn" class="btn btn-secondary btn-sm" style="height: 34px; padding: 0 14px; font-size: 12px; display: inline-flex; align-items: center; gap: 6px;">
-                  🔄 Refresh
+                  Refresh
                 </button>
                 <button id="pipeline-gen-report-btn" class="btn btn-primary btn-sm" style="height: 34px; padding: 0 16px; font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;">
-                  📊 Generate Sales Stages Report
+                  Generate Stage Report
                 </button>
               </div>
             </div>
@@ -828,7 +836,7 @@
             <div class="glass-card" style="padding: 16px 20px; border: 1px solid var(--border-subtle); display: flex; flex-direction: column; justify-content: space-between;">
               <div>
                 <label style="font-size: 12.5px; font-weight: 600; color: var(--text-primary); margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
-                  <span>⚡</span> Log Client Incident or Update
+                  <span>Log Client Incident or Update</span>
                 </label>
                 <p style="font-size: 11.5px; color: var(--text-muted); margin: 0 0 10px 0;">
                   Type naturally: vacation dates, budget cuts, security concerns, or deal signals.
@@ -847,7 +855,7 @@
             <div class="glass-card" style="padding: 16px 20px; border: 1px solid var(--border-subtle); display: flex; flex-direction: column; justify-content: space-between;">
               <div>
                 <label style="font-size: 12.5px; font-weight: 600; color: var(--text-primary); margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
-                  <span>🔍</span> Pipeline Intelligence Query
+                  <span>Pipeline Intelligence Query</span>
                 </label>
                 <p style="font-size: 11.5px; color: var(--text-muted); margin: 0 0 10px 0;">
                   Ask aggregation questions across all clients and active stages.
@@ -862,7 +870,7 @@
                 <div id="pipeline-query-inline-answer" style="display: none; margin-top: 10px; padding: 12px 14px; background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 8px; font-size: 13px; color: var(--text-primary); line-height: 1.5;">
                   <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
                     <span style="font-weight: 700; color: #38bdf8; font-size: 11px; text-transform: uppercase; display: flex; align-items: center; gap: 5px;">
-                      <span>💡</span> Direct Answer
+                      <span>Direct Answer</span>
                     </span>
                     <button id="close-inline-answer-btn" style="background: transparent; border: none; color: var(--text-muted); cursor: pointer; font-size: 15px; line-height: 1; padding: 0 4px;" title="Close">&times;</button>
                   </div>
@@ -945,19 +953,12 @@
                 <span class="pipeline-col-count" id="count-CLOSED_WON" style="font-size: 11px; font-weight: 700; background: rgba(52, 211, 153, 0.12); color: #34d399; padding: 2px 7px; border-radius: 4px;">0</span>
               </div>
               <div class="pipeline-col-cards" id="pipeline-col-closed_won" style="display: flex; flex-direction: column; gap: 10px; flex: 1;">
-                <div class="empty-state" style="padding: 30px 10px; font-size: 12px; color: var(--text-muted); text-align: center;">No won deals yet</div>
-              </div>
-            </div>
+                <div class="empty-state" style="padding: 30px 10px; font-size: 12px; color: var(--text-muted); text-align: center;">No won deals yet
 
-          </div>
-
-        </div>
-
-      </div>
-
+      </main>
     </div>
 
-    <!-- Sticky Club Selection Bar -->
+<!-- Sticky Club Selection Bar -->
     <div id="club-action-bar" class="club-action-bar hidden">
       <div class="club-bar-info">
         <span id="club-count-badge" class="club-badge">0 emails selected</span>
@@ -965,7 +966,7 @@
       <div class="club-bar-actions">
         <button id="select-all-btn" class="btn btn-ghost btn-sm">Select All</button>
         <button id="clear-selection-btn" class="btn btn-ghost btn-sm">Clear</button>
-        <button id="summarize-club-btn" class="btn btn-primary btn-sm">✦ Summarize Group</button>
+        <button id="summarize-club-btn" class="btn btn-primary btn-sm">Summarize Group</button>
       </div>
     </div>
 
@@ -974,9 +975,9 @@
       <div class="compose-modal-card glass-card">
         <div class="compose-header">
           <div style="display:flex; align-items:center; gap:10px;">
-            <h3>✉️ New Message</h3>
+            <h3>New Message</h3>
             <button id="ai-draft-assist-toggle-btn" class="btn btn-ghost btn-sm"
-              style="padding:4px 8px; font-size:11.5px; border-color:var(--border-subtle); color:var(--accent-primary);">✨
+              style="padding:4px 8px; font-size:11.5px; border-color:var(--border-subtle); color:var(--accent-primary);">
               AI Assist</button>
           </div>
           <button id="close-compose-btn" class="close-btn">&times;</button>
@@ -987,22 +988,22 @@
           style="background:rgba(129, 140, 248, 0.04); border-bottom:1px solid var(--border-subtle); padding:12px 20px; display:flex; flex-direction:column; gap:8px;">
           <div
             style="font-size:12px; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:6px;">
-            ✨ PERSONA EMAIL DRAFT ASSISTANT</div>
+            EMAIL DRAFT ASSISTANT</div>
           <div style="display:grid; grid-template-columns: 140px 1fr; gap:8px; align-items:center;">
             <select id="ai-draft-persona"
               style="padding:6px; font-size:12.5px; background:var(--bg-elevated); border:1px solid var(--border-subtle); border-radius:var(--radius-sm); color:var(--text-primary); cursor:pointer;">
-              <option value="👔 Business & ROI Focus">👔 Business Focus (ROI)</option>
-              <option value="⚙️ Technical Product Aspects">⚙️ Technical Aspect</option>
-              <option value="👥 HR & Hiring Alignment">👥 HR / Recruiting</option>
-              <option value="🚨 Urgent Alert & Outreach">🚨 Urgent / Outage</option>
-              <option value="☕ Casual Follow-up">☕ Casual Followup</option>
+              <option value="Business & ROI Focus">Business Focus (ROI)</option>
+              <option value="Technical Product Aspects">Technical Aspect</option>
+              <option value="HR & Hiring Alignment">HR / Recruiting</option>
+              <option value="Urgent Alert & Outreach">Urgent / Outage</option>
+              <option value="Casual Follow-up">Casual Follow-up</option>
             </select>
             <input id="ai-draft-description" type="text" placeholder="e.g. Pitching cloud backup with 99.99% uptime"
               style="padding:6px 10px; font-size:12.5px; background:var(--bg-elevated); border:1px solid var(--border-subtle); border-radius:var(--radius-sm); color:var(--text-primary); width:100%;" />
           </div>
           <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:2px;">
             <button id="ai-draft-generate-btn" class="btn btn-primary btn-sm"
-              style="padding:4px 10px; font-size:11.5px;">✨ Generate Draft</button>
+              style="padding:4px 10px; font-size:11.5px;">Generate Draft</button>
           </div>
         </div>
 
@@ -1023,7 +1024,7 @@
             <label>Attachments:</label>
             <div style="display:flex; flex-direction:column; gap:8px; width:100%;">
               <button id="add-attachment-btn" class="btn btn-secondary"
-                style="width:fit-content; padding: 6px 12px; font-size:12.5px;">📎 Attach Files</button>
+                style="width:fit-content; padding: 6px 12px; font-size:12.5px;">Attach Files</button>
               <input id="compose-file-input" type="file" multiple style="display:none;" />
               <div id="attachments-preview" class="attachments-preview"
                 style="display:flex; flex-wrap:wrap; gap:8px; margin-top:4px;"></div>
@@ -1043,7 +1044,7 @@
         style="max-width:760px; max-height: 85vh; display:flex; flex-direction:column;">
         <div class="compose-header">
           <div style="display:flex; align-items:center; gap:10px; flex:1; overflow:hidden;">
-            <span style="font-size:18px">✉️</span>
+            
             <h3 id="modal-email-subject"
               style="font-size:15px; font-weight:600; text-overflow:ellipsis; overflow:hidden; white-space:nowrap;">
               Subject</h3>
@@ -1058,7 +1059,7 @@
                 style="color:var(--text-secondary);"></span></div>
           </div>
           <div id="modal-summary-box" class="summary-content hidden" style="margin: 4px 0;">
-            <div class="summary-label">✦ AI Summary</div>
+            <div class="summary-label">AI Summary</div>
             <p id="modal-email-summary"></p>
           </div>
           <div class="detail-body-box">
@@ -1075,12 +1076,12 @@
           </div>
         </div>
         <div class="compose-footer" style="justify-content:space-between">
-          <button id="modal-summarize-btn" class="btn btn-secondary btn-sm">✦ Summarize This Email</button>
+          <button id="modal-summarize-btn" class="btn btn-secondary btn-sm">Summarize This Email</button>
           <div style="display:flex; gap:8px;">
             <button id="modal-reply-btn" class="btn btn-secondary btn-sm"
-              style="background:var(--bg-elevated); border-color:var(--border-subtle); color:var(--text-primary);">↩️
+              style="background:var(--bg-elevated); border-color:var(--border-subtle); color:var(--text-primary);">
               Reply</button>
-            <button id="modal-forward-btn" class="btn btn-primary btn-sm">✉️ Forward</button>
+            <button id="modal-forward-btn" class="btn btn-primary btn-sm">Forward</button>
             <button id="modal-close-bottom-btn" class="btn btn-ghost btn-sm">Close</button>
           </div>
         </div>
@@ -1092,7 +1093,7 @@
       <div class="compose-modal-card glass-card"
         style="max-width:760px; max-height: 85vh; display:flex; flex-direction:column;">
         <div class="compose-header">
-          <h3 id="reply-modal-title">🔔 Thread Reply Details</h3>
+          <h3 id="reply-modal-title">Thread Reply Details</h3>
           <button id="close-reply-modal-btn" class="close-btn">&times;</button>
         </div>
         <div class="compose-body"
@@ -1122,9 +1123,9 @@
             style="background:#f87171; color:white; border-color:#ef4444;">Dismiss Reply Alert</button>
           <div style="display:flex; gap:8px;">
             <button id="reply-modal-convert-task-btn" class="btn btn-secondary btn-sm"
-              style="background:var(--accent-primary); color:white; border:none;">⚡ Convert to Task</button>
-            <button id="reply-modal-summarize-btn" class="btn btn-secondary btn-sm">✦ Summarize & Store</button>
-            <button id="reply-modal-compose-btn" class="btn btn-primary btn-sm">✉️ Reply</button>
+              style="background:var(--accent-primary); color:white; border:none;">Convert to Task</button>
+            <button id="reply-modal-summarize-btn" class="btn btn-secondary btn-sm">Summarize & Store</button>
+            <button id="reply-modal-compose-btn" class="btn btn-primary btn-sm">Reply</button>
             <button id="reply-modal-close-btn" class="btn btn-ghost btn-sm">Close</button>
           </div>
         </div>
@@ -1136,7 +1137,7 @@
       <div class="compose-modal-card glass-card"
         style="max-width:420px; display:flex; flex-direction:column; gap:16px; padding:20px; border:1px solid var(--border-focus);">
         <div class="compose-header" style="border:none; padding:0; min-height:auto;">
-          <h3 style="font-size:16px; margin:0;">📄 Export Scratchpad PDF</h3>
+          <h3 style="font-size:16px; margin:0;">Export PDF</h3>
           <button id="close-pdf-modal-btn" class="close-btn" style="top:12px; right:12px;">&times;</button>
         </div>
         <div class="compose-body" style="padding:0; display:flex; flex-direction:column; gap:10px; margin: 10px 0;">
@@ -1152,9 +1153,9 @@
         </div>
         <div class="compose-footer"
           style="border:none; padding:0; display:flex; flex-direction:column; gap:8px; width:100%;">
-          <button id="pdf-download-btn" class="btn btn-primary" style="width:100%; padding:8px; font-size:13px;">💾
+          <button id="pdf-download-btn" class="btn btn-primary" style="width:100%; padding:8px; font-size:13px;">
             Download PDF</button>
-          <button id="pdf-share-btn" class="btn btn-secondary" style="width:100%; padding:8px; font-size:13px;">✉️ Share
+          <button id="pdf-share-btn" class="btn btn-secondary" style="width:100%; padding:8px; font-size:13px;">Share
             via Email</button>
           <button id="pdf-cancel-btn" class="btn btn-ghost"
             style="width:100%; padding:8px; font-size:13px;">Cancel</button>
@@ -1167,7 +1168,7 @@
       <div class="compose-modal-card glass-card"
         style="max-width:450px; display:flex; flex-direction:column; gap:16px; padding:20px; border:1px solid var(--border-focus);">
         <div class="compose-header" style="border:none; padding:0; min-height:auto;">
-          <h3 id="task-modal-title" style="font-size:16px; margin:0;">📋 Create Operations Task</h3>
+          <h3 id="task-modal-title" style="font-size:16px; margin:0;">Create Operations Task</h3>
           <button id="close-task-modal-btn" class="close-btn" style="top:12px; right:12px;">&times;</button>
         </div>
         <div class="compose-body" style="padding:0; display:flex; flex-direction:column; gap:12px; margin: 10px 0;">
@@ -1214,10 +1215,10 @@
         <div class="compose-footer"
           style="border:none; padding:0; display:flex; gap:8px; width:100%; justify-content:flex-end;">
           <button id="task-delete-btn" class="btn btn-secondary"
-            style="background:#f87171; color:white; border-color:#ef4444; margin-right:auto; display:none;">🗑️
+            style="background:#f87171; color:white; border-color:#ef4444; margin-right:auto; display:none;">Delete
             Delete</button>
           <button id="task-cancel-btn" class="btn btn-ghost">Cancel</button>
-          <button id="task-save-btn" class="btn btn-primary">💾 Save Task</button>
+          <button id="task-save-btn" class="btn btn-primary">Save Task</button>
         </div>
       </div>
     </div>
@@ -1227,7 +1228,7 @@
       <div class="compose-modal-card glass-card"
         style="max-width:440px; display:flex; flex-direction:column; gap:16px; padding:20px; border:1px solid var(--border-focus);">
         <div class="compose-header" style="border:none; padding:0; min-height:auto;">
-          <h3 id="calendar-modal-title" style="font-size:16px; margin:0;">📅 Schedule Workspace Event</h3>
+          <h3 id="calendar-modal-title" style="font-size:16px; margin:0;">Schedule Event</h3>
           <button id="close-calendar-modal-btn" class="close-btn" style="top:12px; right:12px;">&times;</button>
         </div>
         <div class="compose-body" style="padding:0; display:flex; flex-direction:column; gap:12px; margin: 10px 0;">
@@ -1289,10 +1290,10 @@
         <div class="compose-footer"
           style="border:none; padding:0; display:flex; justify-content:space-between; width:100%;">
           <button id="calendar-delete-event-btn" class="btn btn-secondary btn-sm"
-            style="background:#ef4444; border-color:#dc2626; color:white; display:none;">🗑️ Delete</button>
+            style="background:#ef4444; border-color:#dc2626; color:white; display:none;">Delete</button>
           <div style="display:flex; gap:8px; margin-left:auto;">
             <button id="calendar-cancel-event-btn" class="btn btn-ghost btn-sm">Cancel</button>
-            <button id="calendar-save-event-btn" class="btn btn-primary btn-sm">💾 Save Event</button>
+            <button id="calendar-save-event-btn" class="btn btn-primary btn-sm">Save Event</button>
           </div>
         </div>
       </div>
@@ -1304,7 +1305,7 @@
         style="max-width:500px; display:flex; flex-direction:column; gap:16px; padding:20px; border:1px solid var(--border-focus);">
         <div class="compose-header"
           style="border:none; padding:0; min-height:auto; display:flex; justify-content:space-between; align-items:center;">
-          <h3 style="font-size:16px; margin:0; display:flex; align-items:center; gap:8px;">⚙️ Workspace Configuration
+          <h3 style="font-size:16px; margin:0; display:flex; align-items:center; gap:8px;">Workspace Configuration
           </h3>
           <button id="close-settings-modal-btn" class="close-btn"
             style="background:transparent; border:none; color:var(--text-muted); font-size:20px; cursor:pointer;">&times;</button>
@@ -1313,10 +1314,10 @@
         <!-- Modal Tabs Header -->
         <div style="display:flex; border-bottom:1px solid var(--border-subtle); margin-bottom:4px;">
           <button id="settings-tab-profile" class="btn btn-ghost"
-            style="flex:1; border-radius:0; border-bottom:2px solid var(--accent-primary); color:var(--text-primary); font-weight:600; font-size:13px; padding:8px 0; display:flex; align-items:center; justify-content:center; gap:6px;">👤
+            style="flex:1; border-radius:0; border-bottom:2px solid var(--accent-primary); color:var(--text-primary); font-weight:600; font-size:13px; padding:8px 0; display:flex; align-items:center; justify-content:center; gap:6px;">
             User Profile</button>
           <button id="settings-tab-system" class="btn btn-ghost"
-            style="flex:1; border-radius:0; border-bottom:2px solid transparent; color:var(--text-muted); font-size:13px; padding:8px 0; display:flex; align-items:center; justify-content:center; gap:6px;">⚙️
+            style="flex:1; border-radius:0; border-bottom:2px solid transparent; color:var(--text-muted); font-size:13px; padding:8px 0; display:flex; align-items:center; justify-content:center; gap:6px;">
             System Diagnostics</button>
         </div>
 
@@ -1358,7 +1359,7 @@
 
             <div style="display:flex; justify-content:flex-end; margin-top:4px;">
               <button id="profile-save-btn" class="btn btn-primary"
-                style="padding:8px 16px; font-size:13px; display:flex; align-items:center; gap:6px;">💾 Save Profile
+                style="padding:8px 16px; font-size:13px; display:flex; align-items:center; gap:6px;"> Save Profile
                 Settings</button>
             </div>
           </div>
@@ -1370,7 +1371,7 @@
               style="background:rgba(0,0,0,0.15); border:1px solid var(--border-subtle); border-radius:var(--radius-md); padding:12px;">
               <div
                 style="font-size:11.5px; font-weight:700; color:var(--text-muted); text-transform:uppercase; margin-bottom:8px; border-bottom:1px solid var(--border-subtle); padding-bottom:4px;">
-                💻 Diagnostics & Health Check</div>
+                Diagnostics & Health Check</div>
               <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:12px;">
                 <div>System Uptime: <span id="diag-uptime"
                     style="color:var(--accent-success); font-weight:600;">Active</span></div>
@@ -1385,7 +1386,7 @@
               style="background:rgba(0,0,0,0.15); border:1px solid var(--border-subtle); border-radius:var(--radius-md); padding:12px;">
               <div
                 style="font-size:11.5px; font-weight:700; color:var(--text-muted); text-transform:uppercase; margin-bottom:8px; border-bottom:1px solid var(--border-subtle); padding-bottom:4px;">
-                📊 Storage Cleanliness Details</div>
+                Storage Details</div>
               <div style="display:flex; flex-direction:column; gap:6px; font-size:12px;">
                 <div style="display:flex; justify-content:space-between;">
                   <span>Local Caches Size:</span>
@@ -1400,7 +1401,7 @@
 
             <!-- System Clean Actions -->
             <div style="display:flex; flex-direction:column; gap:10px;">
-              <div style="font-size:11.5px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">🧹
+              <div style="font-size:11.5px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">
                 System Cleanliness Actions</div>
               <button id="clean-profiles-btn" class="btn btn-secondary btn-sm"
                 style="display:flex; justify-content:space-between; width:100%; text-align:left; background:rgba(0,0,0,0.2); border-color:var(--border-subtle);">
@@ -1433,7 +1434,7 @@
         style="max-width:440px; display:flex; flex-direction:column; gap:14px; padding:20px; border:1px solid var(--border-focus);">
         <div class="compose-header"
           style="border:none; padding:0; min-height:auto; display:flex; justify-content:space-between; align-items:center;">
-          <h3 id="crm-int-modal-title" style="font-size:15px; margin:0; display:flex; align-items:center; gap:8px;">📞
+          <h3 id="crm-int-modal-title" style="font-size:15px; margin:0; display:flex; align-items:center; gap:8px;">
             Log Communication Outcome</h3>
           <button id="close-crm-interaction-modal-btn" class="close-btn"
             style="background:transparent; border:none; color:var(--text-muted); font-size:20px; cursor:pointer;">&times;</button>
@@ -1466,7 +1467,7 @@
 
           <div class="compose-field" style="flex-direction:column; align-items:flex-start; gap:8px; margin-top:4px;">
             <button id="crm-grievance-toggle" type="button"
-              style="width:100%; padding:10px 14px; border-radius:var(--radius-sm); border:1.5px solid var(--border-subtle); background:transparent; color:var(--text-muted); font-size:13px; font-weight:600; cursor:pointer; text-align:left; transition: all 0.2s ease;">⚠️
+              style="width:100%; padding:10px 14px; border-radius:var(--radius-sm); border:1.5px solid var(--border-subtle); background:transparent; color:var(--text-muted); font-size:13px; font-weight:600; cursor:pointer; text-align:left; transition: all 0.2s ease;">
               Mark as Grievance / Complaint</button>
           </div>
         </div>
@@ -1474,7 +1475,7 @@
         <div class="compose-footer"
           style="border:none; padding:0; display:flex; justify-content:flex-end; gap:10px; width:100%;">
           <button id="crm-int-cancel-btn" class="btn btn-ghost btn-sm">Cancel</button>
-          <button id="crm-int-save-btn" class="btn btn-primary btn-sm">💾 Log Touchpoint</button>
+          <button id="crm-int-save-btn" class="btn btn-primary btn-sm">Log Touchpoint</button>
         </div>
       </div>
     </div>
@@ -1484,7 +1485,7 @@
       <div class="compose-modal-card glass-card" style="width: 90vw; max-width: 820px; max-height: 85vh; display: flex; flex-direction: column; padding: 0; overflow: hidden; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 12px; box-shadow: 0 16px 48px rgba(0,0,0,0.6);">
         <div style="display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid var(--border-subtle); background: var(--bg-elevated);">
           <div style="display: flex; align-items: center; gap: 8px;">
-            <span id="pipeline-report-icon" style="font-size: 18px;">📊</span>
+            
             <h3 id="pipeline-report-title" style="margin: 0; font-size: 15px; font-weight: 700; color: var(--text-primary);">Pipeline Intelligence Report</h3>
           </div>
           <button id="close-pipeline-report-btn" class="close-btn" style="position: static; font-size: 20px; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; cursor: pointer;">&times;</button>
@@ -1500,7 +1501,7 @@
       <div class="compose-modal-card glass-card" style="width: 90vw; max-width: 860px; max-height: 88vh; display: flex; flex-direction: column; padding: 0; overflow: hidden; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 12px; box-shadow: 0 16px 48px rgba(0,0,0,0.6);">
         <div style="display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid var(--border-subtle); background: var(--bg-elevated);">
           <div style="display: flex; align-items: center; gap: 10px;">
-            <span style="font-size: 20px;">📜</span>
+            
             <div>
               <h3 id="client-history-title" style="margin: 0; font-size: 15px; font-weight: 700; color: var(--text-primary);">Client Discussion History</h3>
               <span id="client-history-subtitle" style="font-size: 11.5px; color: var(--text-muted);">Chronological timeline of updates & incidents</span>
@@ -1508,7 +1509,7 @@
           </div>
           <div style="display: flex; align-items: center; gap: 10px;">
             <button id="generate-client-dossier-btn" class="btn btn-primary btn-sm" style="font-size: 12px; padding: 6px 14px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;">
-              <span>📄</span>
+              
               <span>Generate Deal Dossier</span>
             </button>
             <button id="close-client-history-btn" class="close-btn" style="position: static; font-size: 20px; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; cursor: pointer;">&times;</button>
@@ -1527,7 +1528,7 @@
         <!-- Modal Header -->
         <div style="display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid var(--border-subtle); background: var(--bg-elevated);">
           <div style="display: flex; align-items: center; gap: 10px;">
-            <span style="font-size: 20px;">🔍</span>
+            
             <div>
               <h3 style="margin: 0; font-size: 15px; font-weight: 700; color: var(--text-primary);">Verify Client &amp; Association Delta</h3>
               <span style="font-size: 11.5px; color: var(--text-muted);">Review extracted intelligence before committing to Pipeline &amp; Directory</span>
@@ -1594,9 +1595,9 @@
             <div>
               <label style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Availability Status</label>
               <select id="confirm-avail-status" style="width: 100%; margin-top: 4px; padding: 7px 10px; font-size: 13px; background: var(--bg-elevated); border: 1px solid var(--border-subtle); border-radius: 6px; color: var(--text-primary);">
-                <option value="AVAILABLE">🟢 Available / Active</option>
-                <option value="ON_VACATION">🏖️ On Vacation / Away</option>
-                <option value="BUSY">⏳ Busy / Follow-up Later</option>
+                <option value="AVAILABLE">Available / Active</option>
+                <option value="ON_VACATION">On Vacation / Away</option>
+                <option value="BUSY">Busy / Follow-up Later</option>
               </select>
             </div>
             <div>
@@ -1613,7 +1614,7 @@
           <!-- Associated Contacts from Directory Preview -->
           <div id="confirm-associated-contacts-box" style="background: rgba(255,255,255,0.02); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 10px 14px;">
             <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 6px;">
-              👥 Known Associated Team for this Company:
+              Known Associated Team for this Company:
             </div>
             <div id="confirm-associated-contacts-list" style="font-size: 12px; color: var(--text-secondary); display: flex; flex-direction: column; gap: 4px;">
               <!-- Dynamically populated contacts -->
@@ -1634,7 +1635,7 @@
         <div style="display: flex; justify-content: flex-end; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--border-subtle); background: var(--bg-elevated);">
           <button id="cancel-pipeline-confirm-btn" class="btn btn-secondary btn-sm" style="padding: 0 16px; height: 34px;">Cancel</button>
           <button id="commit-pipeline-confirm-btn" class="btn btn-primary btn-sm" style="padding: 0 18px; height: 34px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;">
-            <span>✓</span> Confirm &amp; Save to Pipeline &amp; Directory
+            Confirm &amp; Save to Pipeline &amp; Directory
           </button>
         </div>
 
@@ -1648,7 +1649,7 @@
         <!-- Header -->
         <div style="display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid var(--border-subtle); background: var(--bg-elevated);">
           <div style="display: flex; align-items: center; gap: 12px;">
-            <div id="contact-modal-avatar" style="width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg, #38bdf8, #818cf8); display: flex; align-items: center; justify-content: center; font-weight: 700; color: #fff; font-size: 15px; box-shadow: 0 2px 8px rgba(56, 189, 248, 0.3);">AM</div>
+            <div id="contact-modal-avatar" style="width: 38px; height: 38px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; font-weight: 700; color: #fff; font-size: 15px;">AM</div>
             <div>
               <div style="display: flex; align-items: center; gap: 8px;">
                 <h3 id="contact-modal-name" style="margin: 0; font-size: 16px; font-weight: 700; color: var(--text-primary);">Client Name</h3>
@@ -1668,10 +1669,10 @@
         <!-- Footer Actions -->
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--border-subtle); background: var(--bg-elevated);">
           <button id="contact-modal-compose-btn" class="btn btn-secondary btn-sm" style="display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; height: 34px;">
-            <span>✉️</span> Compose Email
+            Compose Email
           </button>
           <button id="contact-modal-view-dir-btn" class="btn btn-primary btn-sm" style="font-weight: 600; display: inline-flex; align-items: center; gap: 6px; padding: 0 16px; height: 34px;">
-            <span>📂</span> View in Client Directory
+            View in Client Directory
           </button>
         </div>
 

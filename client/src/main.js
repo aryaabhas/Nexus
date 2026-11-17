@@ -36,6 +36,8 @@ import {
   getPipelineDirectory,
 } from './api.js';
 import './style.css';
+import { initCommandBar } from './modules/command_bar.js';
+import { renderMarkdownHtml } from './modules/markdown.js';
 import {
   showToast,
   setLoading,
@@ -263,7 +265,7 @@ if (summarizeClubBtn) {
       showToast(err.message || 'Failed to summarize group', 'error');
     } finally {
       isSummarizingClub = false;
-      setLoading(summarizeClubBtn, false, '✦ Summarize Group');
+      setLoading(summarizeClubBtn, false, 'Summarize Group');
     }
   });
 }
@@ -293,7 +295,7 @@ function renderAttachmentPreviews() {
     const chip = document.createElement('div');
     chip.className = 'attachment-chip';
     chip.innerHTML = `
-      <span>📎</span>
+      
       <span class="attachment-chip-name" title="Click to preview ${file.name}" style="cursor:pointer;">${file.name}</span>
       <button type="button" class="remove-file-btn" data-index="${idx}">&times;</button>
     `;
@@ -605,7 +607,7 @@ if (modalSummarizeBtn) {
     } catch (err) {
       showToast(err.message || 'Summarization failed', 'error');
     } finally {
-      setLoading(modalSummarizeBtn, false, '✦ Summarize This Email');
+      setLoading(modalSummarizeBtn, false, 'Summarize This Email');
     }
   });
 }
@@ -715,7 +717,7 @@ if (manualSyncBtn) {
     } catch (err) {
       showToast(err.message || 'Sync failed', 'error');
     } finally {
-      setLoading(manualSyncBtn, false, '🔄 Sync Inbox');
+      setLoading(manualSyncBtn, false, 'Sync Inbox');
     }
   });
 }
@@ -726,6 +728,7 @@ onAuthStateChanged(auth, async (user) => {
     currentUser = user;
     idToken = await user.getIdToken();
     showApp(user);
+    loadPipelineBoard();
     loadCalendarEvents();
     checkReplies();
     // Auto-fetch emails on login / page load so they display by default
@@ -763,27 +766,46 @@ signOutBtn.addEventListener('click', async () => {
   showToast('Signed out', 'info');
 });
 
-// ── Tab navigation ─────────────────────────────────────────────────────────────
+// ── Unified Studio Tab navigation ─────────────────────────────────────────────
+export function switchTab(target) {
+  document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+  tabPanels.forEach((p) => p.classList.remove('active'));
+
+  const activeBtns = document.querySelectorAll(`.tab-btn[data-tab="${target}"]`);
+  activeBtns.forEach((b) => b.classList.add('active'));
+
+  const panel = document.getElementById(`tab-${target}`);
+  if (panel) panel.classList.add('active');
+
+  if (target === 'logs') {
+    loadActivityLogs();
+  } else if (target === 'scratchpad') {
+    loadScratchpadContent();
+  } else if (target === 'profiles') {
+    loadProfiles();
+  } else if (target === 'kanban') {
+    loadKanbanBoard();
+  } else if (target === 'pipeline') {
+    loadPipelineBoard();
+  } else if (target === 'documents') {
+    loadR2Documents();
+  }
+}
+
 tabBtns.forEach((btn) => {
   btn.addEventListener('click', () => {
-    const target = btn.dataset.tab;
-    tabBtns.forEach((b) => b.classList.remove('active'));
-    tabPanels.forEach((p) => p.classList.remove('active'));
-    btn.classList.add('active');
-    document.getElementById(`tab-${target}`).classList.add('active');
-
-    if (target === 'logs') {
-      loadActivityLogs();
-    } else if (target === 'scratchpad') {
-      loadScratchpadContent();
-    } else if (target === 'profiles') {
-      loadProfiles();
-    } else if (target === 'kanban') {
-      loadKanbanBoard();
-    } else if (target === 'pipeline') {
-      loadPipelineBoard();
-    }
+    switchTab(btn.dataset.tab);
   });
+});
+
+// Initialize MindPad AI Centered Command Bar
+initCommandBar({
+  onQuerySubmit: (query) => {
+    handleRunPipelineQuery(query);
+  },
+  onSwitchTab: (tabName) => {
+    switchTab(tabName);
+  },
 });
 
 // Extract email fetching logic to a reusable function
@@ -871,7 +893,7 @@ async function handleSingleSummarize(messageId, card, force = false) {
     
     if (result?.summary) {
       if (card) renderInlineSummary(card, result.summary);
-      showToast(force ? 'Re-summarized & updated in FAISS ✓' : 'Summary stored in FAISS ✓', 'success');
+      showToast(force ? 'Re-summarized & updated in FAISS' : 'Summary stored in FAISS', 'success');
       
       // Update cache
       const cached = emailCache.find(e => e.id === messageId);
@@ -895,7 +917,7 @@ async function handleSingleSummarize(messageId, card, force = false) {
     showToast(err.message, 'error');
   } finally {
     inFlightSummaries.delete(messageId);
-    if (btn) setLoading(btn, false, force ? '🔄 Re-summarize' : '✦ Summarize');
+    if (btn) setLoading(btn, false, force ? 'Re-summarize' : 'Summarize');
   }
 }
 
@@ -1155,7 +1177,7 @@ if (replyModalSummarizeBtn) {
     } catch (err) {
       showToast(err.message || 'Summarization failed', 'error');
     } finally {
-      setLoading(replyModalSummarizeBtn, false, '✦ Summarize & Store');
+      setLoading(replyModalSummarizeBtn, false, 'Summarize & Store');
     }
   });
 }
@@ -1210,7 +1232,7 @@ async function openReplyModal(alert) {
                           data-msg-id="${msg.id}" 
                           data-attachment-id="${att.attachmentId}" 
                           data-filename="${escHtml(att.filename)}">
-                    📎 ${escHtml(att.filename)}
+                    ${escHtml(att.filename)}
                   </button>
                   <button type="button" class="btn btn-ghost btn-xs thread-att-download-btn" 
                           title="Download file"
@@ -1312,7 +1334,7 @@ function renderReplyNotifications(emailAlerts) {
         item.style.cursor = 'pointer';
         item.innerHTML = `
           <div style="display:flex; justify-content:space-between; align-items:center;">
-            <strong style="color:#34d399; font-size:12px;">🔔 Reply Received</strong>
+            <strong style="color:#34d399; font-size:12px;">Reply Received</strong>
             <button class="dismiss-dropdown-btn btn btn-ghost" style="padding:0 4px; font-size:14px; line-height:1;" data-thread-id="${alert.thread_id}">&times;</button>
           </div>
           <div style="font-weight:600; font-size:12px; color:var(--text-primary); text-overflow:ellipsis; overflow:hidden; white-space:nowrap;">
@@ -1357,7 +1379,7 @@ function renderReplyNotifications(emailAlerts) {
         item.style.borderLeft = '3px solid #818cf8';
         item.innerHTML = `
           <div style="display:flex; justify-content:space-between; align-items:center;">
-            <strong style="color:#818cf8; font-size:12px;">📅 Calendar Alert</strong>
+            <strong style="color:#818cf8; font-size:12px;">Calendar Alert</strong>
             <button class="dismiss-cal-dropdown-btn btn btn-ghost" style="padding:0 4px; font-size:14px; line-height:1;" data-event-id="${calAlert.id}">&times;</button>
           </div>
           <div style="font-weight:600; font-size:12px; color:var(--text-primary); text-overflow:ellipsis; overflow:hidden; white-space:nowrap;">
@@ -1411,7 +1433,7 @@ function renderReplyNotifications(emailAlerts) {
     card.dataset.threadId = alert.thread_id;
     card.innerHTML = `
       <div class="notification-alert-header">
-        <span class="notification-alert-title">🔔 Reply Received</span>
+        <span class="notification-alert-title">Reply Received</span>
         <button class="dismiss-alert-btn" title="Dismiss Alert">&times;</button>
       </div>
       <div style="font-weight: 500; font-size: 13px; color: var(--text-primary); max-width: 290px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; margin-bottom: 2px;">
@@ -1772,7 +1794,7 @@ async function saveScratchpadContent(isSilent = false) {
     if (!isSilent) showToast(err.message || 'Failed to save scratchpad', 'error');
     if (scratchpadStatus) scratchpadStatus.textContent = 'Failed to save note.';
   } finally {
-    if (!isSilent && saveScratchpadBtn) setLoading(saveScratchpadBtn, false, '💾 Save Notes');
+    if (!isSilent && saveScratchpadBtn) setLoading(saveScratchpadBtn, false, 'Save Notes');
   }
 }
 
@@ -1898,7 +1920,7 @@ async function openFilePreview({ name = 'File Preview', url, downloadUrl, conten
   if (['mp3', 'wav', 'ogg', 'm4a'].includes(ext) || cType.startsWith('audio/')) {
     bodyEl.innerHTML = `
       <div style="width:100%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:20px; padding:24px; box-sizing:border-box;">
-        <div style="font-size:48px;">🎵</div>
+        
         <div style="font-size:15px; font-weight:600; color:var(--text-primary);">${escHtml(name)}</div>
         <audio controls autoplay src="${url}" style="width:85%; max-width:480px;"></audio>
       </div>
@@ -1940,7 +1962,7 @@ async function openFilePreview({ name = 'File Preview', url, downloadUrl, conten
   // 5. Unsupported binary fallback
   bodyEl.innerHTML = `
     <div style="text-align:center; padding:40px 20px; max-width:480px; margin:auto;">
-      <div style="font-size:48px; margin-bottom:16px;">📄</div>
+      
       <h4 style="font-size:16px; font-weight:600; margin:0 0 8px 0; color:var(--text-primary);">${escHtml(name)}</h4>
       <p style="font-size:13px; color:var(--text-muted); line-height:1.6; margin-bottom:24px;">
         This file format (${(ext || 'binary').toUpperCase()}) cannot be rendered directly inside the browser. You can download it or open in an external application.
@@ -2109,8 +2131,8 @@ function loadImportedSheetsHistory() {
       <div style="font-weight:600; color:var(--text-primary); text-overflow:ellipsis; overflow:hidden; white-space:nowrap; padding-right:24px; cursor:pointer;" onclick="viewHistorySheet('${item.id}')">${escHtml(item.filename)}</div>
       <div style="font-size:11px; color:var(--text-muted);">Imported: ${escHtml(item.importedAt)}</div>
       <div style="display:flex; justify-content:space-between; align-items:center; margin-top:2px;">
-        <span style="font-size:11px; color:var(--accent-primary); font-weight:600;">👥 ${item.clientCount} clients</span>
-        <button class="btn btn-ghost btn-xs delete-history-sheet-btn" style="color:#ef4444; border-color:transparent; padding:2px; font-size:11px; font-weight:700;" onclick="deleteHistorySheet(event, '${item.id}')">🗑️ Delete</button>
+        <span style="font-size:11px; color:var(--accent-primary); font-weight:600;">${item.clientCount} clients</span>
+        <button class="btn btn-ghost btn-xs delete-history-sheet-btn" style="color:#ef4444; border-color:transparent; padding:2px; font-size:11px; font-weight:700;" onclick="deleteHistorySheet(event, '${item.id}')">Delete Delete</button>
       </div>
     </div>
   `).join('');
@@ -2543,7 +2565,7 @@ if (calendarAutoExtractBtn) {
     } catch (err) {
       showToast(err.message || 'Auto-sync failed', 'error');
     } finally {
-      setLoading(calendarAutoExtractBtn, false, '⚡ Auto-Sync AI Reminders');
+      setLoading(calendarAutoExtractBtn, false, 'Auto-Sync AI Reminders');
     }
   });
 }
@@ -2630,7 +2652,7 @@ function openCalendarModal(eventObj = null, defaultDateStr = '') {
   if (!calendarEventModal) return;
   
   if (eventObj) {
-    document.getElementById('calendar-modal-title').textContent = '📝 Modify Workspace Event';
+    document.getElementById('calendar-modal-title').textContent = 'Modify Workspace Event';
     calendarEventId.value = eventObj.id;
     calendarEventTitle.value = eventObj.title;
     calendarEventDate.value = eventObj.date;
@@ -2640,7 +2662,7 @@ function openCalendarModal(eventObj = null, defaultDateStr = '') {
     if (calendarEventNotify) calendarEventNotify.value = String(eventObj.notifyBefore !== undefined ? eventObj.notifyBefore : 15);
     if (calendarDeleteEventBtn) calendarDeleteEventBtn.style.display = 'block';
   } else {
-    document.getElementById('calendar-modal-title').textContent = '📅 Schedule Workspace Event';
+    document.getElementById('calendar-modal-title').textContent = 'Schedule Workspace Event';
     calendarEventId.value = '';
     calendarEventTitle.value = '';
     calendarEventDate.value = defaultDateStr;
@@ -2828,7 +2850,7 @@ function renderSidebarEvents() {
         <div style="font-size:13.5px; font-weight:600; color:var(--text-primary);">${evt.title}</div>
         <span style="font-size:10px; font-weight:700; background:${cat.bg}; color:${cat.color}; padding:2px 6px; border-radius:4px;">${cat.icon} ${cat.label}</span>
       </div>
-      <div style="font-size:12px; color:var(--primary-light); font-weight:500; margin-top:2px;">📅 ${dateFormatted} at ${evt.time}</div>
+      <div style="font-size:12px; color:var(--primary-light); font-weight:500; margin-top:2px;">${dateFormatted} at ${evt.time}</div>
       ${evt.description ? `<div style="font-size:12px; color:var(--text-muted); margin-top:4px;">${evt.description}</div>` : ''}
     `;
 
@@ -2886,7 +2908,7 @@ function showCalendarFloatingToast(evt) {
   card.style.borderLeft = '4px solid #818cf8';
   card.innerHTML = `
     <div class="notification-alert-header">
-      <span class="notification-alert-title" style="color:#818cf8;">📅 Calendar Reminder</span>
+      <span class="notification-alert-title" style="color:#818cf8;">Calendar Reminder</span>
       <button class="dismiss-alert-btn" title="Dismiss Alert">&times;</button>
     </div>
     <div style="font-weight: 500; font-size: 13px; color: var(--text-primary); max-width: 290px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; margin-bottom: 2px;">
@@ -3099,7 +3121,7 @@ function renderLedgerTasks() {
           <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">Status: <span style="font-weight:600; color:var(--text-secondary);">${t.status === 'todo' ? 'To Do' : t.status === 'inprogress' ? 'In Progress' : 'Done'}</span></div>
         </div>
         <div style="display:flex; gap:6px;">
-          <button class="btn btn-ghost btn-xs" onclick="openTaskModalById('${t.id}')">✏️ Edit / View</button>
+          <button class="btn btn-ghost btn-xs" onclick="openTaskModalById('${t.id}')">Edit / View</button>
         </div>
       </div>
     `;
@@ -3164,7 +3186,7 @@ function renderLedgerHtml(allInteractions, container) {
     return `
       <div style="background:var(--bg-elevated); padding:12px; border:1px solid var(--border-subtle); border-radius:var(--radius-md); display:flex; flex-direction:column; gap:6px;">
         <div style="display:flex; justify-content:space-between; align-items:center;">
-          <span style="font-weight:700; color:var(--text-primary); font-size:12.5px;">👤 ${escHtml(log.client_email)}</span>
+          <span style="font-weight:700; color:var(--text-primary); font-size:12.5px;">${escHtml(log.client_email)}</span>
           <span style="font-size:11px; color:var(--text-muted);">${escHtml(log.date)}</span>
         </div>
         <div style="font-size:12px; font-weight:600; color:var(--text-secondary);">Topic: ${escHtml(log.topic)}</div>
@@ -3270,17 +3292,17 @@ function renderKanbanTasks() {
       minute: '2-digit'
     });
     
-    const clientHtml = task.client_email ? `<div style="font-size:11px; margin: 4px 0; color:var(--accent-primary); display:flex; align-items:center; gap:4px;">👤 ${escHtml(task.client_email)}</div>` : '';
-    const companyHtml = task.company ? `<div style="display:inline-block; font-size:9.5px; font-weight:700; background:rgba(99,102,241,0.1); color:var(--accent-primary); padding:1px 6px; border-radius:3px; margin: 2px 0 6px 0;">🏢 ${escHtml(task.company)}</div>` : '';
+    const clientHtml = task.client_email ? `<div style="font-size:11px; margin: 4px 0; color:var(--accent-primary); display:flex; align-items:center; gap:4px;">${escHtml(task.client_email)}</div>` : '';
+    const companyHtml = task.company ? `<div style="display:inline-block; font-size:9.5px; font-weight:700; background:rgba(99,102,241,0.1); color:var(--accent-primary); padding:1px 6px; border-radius:3px; margin: 2px 0 6px 0;">${escHtml(task.company)}</div>` : '';
 
     card.innerHTML = `
-      <button class="kanban-card-edit-btn" title="Edit Task">✏️</button>
+      <button class="kanban-card-edit-btn" title="Edit Task"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></button>
       <div class="kanban-card-title">${escHtml(task.title)}</div>
       ${clientHtml}
       ${companyHtml}
       ${task.description ? `<div class="kanban-card-desc">${escHtml(task.description)}</div>` : ''}
       <div class="kanban-card-meta">
-        <span>⏰ ${formattedDate}</span>
+        <span>${formattedDate}</span>
       </div>
     `;
     
@@ -3372,7 +3394,7 @@ function openTaskModal(task = null) {
     if (companyEl) companyEl.value = task.company || '';
     if (taskDeleteBtn) taskDeleteBtn.style.display = 'block';
     const titleEl = document.getElementById('task-modal-title');
-    if (titleEl) titleEl.textContent = '✏️ Edit Operations Task';
+    if (titleEl) titleEl.textContent = 'Edit Operations Task';
   } else {
     if (taskIdInput) taskIdInput.value = '';
     if (taskTitleInput) taskTitleInput.value = '';
@@ -3382,7 +3404,7 @@ function openTaskModal(task = null) {
     if (companyEl) companyEl.value = '';
     if (taskDeleteBtn) taskDeleteBtn.style.display = 'none';
     const titleEl = document.getElementById('task-modal-title');
-    if (titleEl) titleEl.textContent = '📋 Create Operations Task';
+    if (titleEl) titleEl.textContent = 'Create Operations Task';
   }
 }
 
@@ -3446,7 +3468,7 @@ if (taskSaveBtn) {
     } catch (err) {
       showToast(err.message || 'Save task failed', 'error');
     } finally {
-      setLoading(taskSaveBtn, false, '💾 Save Task');
+      setLoading(taskSaveBtn, false, 'Save Task');
     }
   });
 }
@@ -3469,7 +3491,7 @@ if (taskDeleteBtn) {
       } catch (err) {
         showToast(err.message || 'Delete task failed', 'error');
       } finally {
-        setLoading(taskDeleteBtn, false, '🗑️ Delete');
+        setLoading(taskDeleteBtn, false, 'Delete');
       }
     }
   });
@@ -3642,7 +3664,7 @@ function setupCrmListeners() {
         if (profileDetailCard) {
           profileDetailCard.innerHTML = `
             <div class="empty-state">
-              <div class="empty-icon">👥</div>
+              
               <p>Select a client from the directory sidebar to view full profiles.</p>
             </div>
           `;
@@ -3790,8 +3812,8 @@ function loadCrmSheetsHistory() {
       <div style="font-weight:600; color:var(--text-primary); text-overflow:ellipsis; overflow:hidden; white-space:nowrap; padding-right:20px;">${escHtml(item.filename)}</div>
       <div style="font-size:10px; color:var(--text-muted);">${escHtml(item.importedAt)}</div>
       <div style="display:flex; justify-content:space-between; align-items:center; margin-top:2px;">
-        <span style="font-size:10.5px; color:var(--accent-primary); font-weight:600;">👥 ${item.clientCount} clients</span>
-        <button class="btn btn-ghost btn-xs" style="color:#ef4444; border-color:transparent; padding:0; font-size:10.5px; font-weight:700; cursor:pointer;" onclick="deleteCrmHistorySheet(event, '${item.id}')">🗑️ Delete</button>
+        <span style="font-size:10.5px; color:var(--accent-primary); font-weight:600;">${item.clientCount} clients</span>
+        <button class="btn btn-ghost btn-xs" style="color:#ef4444; border-color:transparent; padding:0; font-size:10.5px; font-weight:700; cursor:pointer;" onclick="deleteCrmHistorySheet(event, '${item.id}')">Delete Delete</button>
       </div>
     </div>
   `).join('');
@@ -3828,7 +3850,7 @@ window.deleteCrmHistorySheet = (event, id) => {
   if (profileDetailCard) {
     profileDetailCard.innerHTML = `
       <div class="empty-state">
-        <div class="empty-icon">👥</div>
+        
         <p>Select a client from the directory sidebar to view full profiles.</p>
       </div>
     `;
@@ -3943,9 +3965,9 @@ function renderProfilesList() {
       pipeBadgeHtml = `
         <div style="display:flex; flex-wrap:wrap; gap:4px; align-items:center; margin-top:5px;">
           <span style="font-size:10px; background:rgba(56, 189, 248, 0.15); color:#38bdf8; border:1px solid rgba(56, 189, 248, 0.35); padding:1px 6px; border-radius:4px; font-weight:700;">
-            🎯 ${escHtml(pStage)}${pVal ? ' · ' + pVal : ''}
+            ${escHtml(pStage)}${pVal ? ' · ' + pVal : ''}
           </span>
-          ${isAway ? `<span style="font-size:10px; background:rgba(245, 158, 11, 0.15); color:#f59e0b; border:1px solid rgba(245, 158, 11, 0.35); padding:1px 6px; border-radius:4px; font-weight:700;">🏖️ Away ${resume ? '(till ' + escHtml(resume) + ')' : ''}</span>` : ''}
+          ${isAway ? `<span style="font-size:10px; background:rgba(245, 158, 11, 0.15); color:#f59e0b; border:1px solid rgba(245, 158, 11, 0.35); padding:1px 6px; border-radius:4px; font-weight:700;">Away ${resume ? '(till ' + escHtml(resume) + ')' : ''}</span>` : ''}
         </div>
       `;
     }
@@ -4008,10 +4030,10 @@ function renderProfileDetail(profile) {
     <div style="border-bottom:1px solid var(--border-subtle); padding-bottom:16px; display:flex; justify-content:space-between; align-items:flex-start;">
       <div>
         <h2 style="margin:0 0 4px 0; font-size:20px; font-weight:700; color:var(--text-primary);">${escHtml(profile.name)}</h2>
-        <div style="font-size:13.5px; color:var(--text-secondary);">📧 ${escHtml(profile.email || 'No email')} | 📞 ${escHtml(profile.phone || 'No phone')}</div>
+        <div style="font-size:13.5px; color:var(--text-secondary);">${escHtml(profile.email || 'No email')} | Tel: ${escHtml(profile.phone || 'No phone')}</div>
       </div>
       <div style="display:flex; gap:10px;">
-        <button class="btn btn-secondary btn-sm" id="crm-compose-btn">✉️ Quick Compose</button>
+        <button class="btn btn-secondary btn-sm" id="crm-compose-btn">Quick Compose</button>
       </div>
     </div>
     
@@ -4038,7 +4060,7 @@ function renderProfileDetail(profile) {
     <div>
       <h3 style="font-size:13px; font-weight:700; text-transform:uppercase; color:var(--text-muted); margin:0 0 8px 0; border-bottom: 1px solid var(--border-subtle); padding-bottom:6px;">Current Status</h3>
       ${window.clientGrievanceEmails && window.clientGrievanceEmails.includes(profile.email.toLowerCase().trim())
-        ? `<span class="tag-pill" style="background:rgba(244,63,94,0.1); color:#f43f5e; border:1px solid rgba(244,63,94,0.2); padding:4px 12px; border-radius:12px; font-size:12px; font-weight:600;">⚠️ Grievance / Complaint Reported</span>`
+        ? `<span class="tag-pill" style="background:rgba(244,63,94,0.1); color:#f43f5e; border:1px solid rgba(244,63,94,0.2); padding:4px 12px; border-radius:12px; font-size:12px; font-weight:600;">Grievance / Complaint Reported</span>`
         : `<span class="tag-pill" style="background:rgba(16,185,129,0.1); color:#10b981; border:1px solid rgba(16,185,129,0.2); padding:4px 12px; border-radius:12px; font-size:12px; font-weight:600;">${escHtml(profile.status)}</span>`
       }
     </div>
@@ -4048,7 +4070,7 @@ function renderProfileDetail(profile) {
       <div style="background: rgba(56, 189, 248, 0.05); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 8px; padding: 14px 16px; margin-top: 14px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
           <div style="display: flex; align-items: center; gap: 8px;">
-            <span style="font-size: 16px;">💼</span>
+            <span style="font-size: 16px;"></span>
             <h3 style="font-size: 12.5px; font-weight: 700; text-transform: uppercase; color: #38bdf8; margin: 0; letter-spacing: 0.5px;">Sales Pipeline Intelligence</h3>
           </div>
           <button id="view-in-pipeline-btn" class="btn btn-secondary btn-sm" style="font-size: 11px; padding: 2px 10px; height: 26px; border-color: rgba(56, 189, 248, 0.4); color: #38bdf8; cursor: pointer;">
@@ -4068,7 +4090,7 @@ function renderProfileDetail(profile) {
           <div style="background: var(--bg-surface); padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border-subtle);">
             <div style="font-size: 10.5px; color: var(--text-muted); text-transform: uppercase;">Availability Status</div>
             <div style="font-weight: 700; font-size: 12px; color: ${pipeMatch.availability?.status === 'ON_VACATION' ? '#f59e0b' : '#34d399'}; margin-top: 2px;">
-              ${pipeMatch.availability?.status === 'ON_VACATION' ? `🏖️ Away (till ${escHtml(formatHumanDate(pipeMatch.availability?.resume_date) || 'TBD')})` : '🟢 Available'}
+              ${pipeMatch.availability?.status === 'ON_VACATION' ? `Away (till ${escHtml(formatHumanDate(pipeMatch.availability?.resume_date) || 'TBD')})` : 'Available'}
             </div>
           </div>
         </div>
@@ -4082,7 +4104,7 @@ function renderProfileDetail(profile) {
         ${pipeMatch.associated_contacts && pipeMatch.associated_contacts.length > 0 ? `
           <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 6px;">
             <strong style="color: var(--text-primary);">Associated Team:</strong>
-            ${pipeMatch.associated_contacts.map(c => `<span style="display:inline-block; margin-left: 6px; background: rgba(255,255,255,0.05); padding: 2px 7px; border-radius: 4px; border: 1px solid var(--border-subtle);">${escHtml(c.name)}${c.role ? ` (${escHtml(c.role)})` : ''}${c.phone ? ` 📞 ${escHtml(c.phone)}` : ''}</span>`).join('')}
+            ${pipeMatch.associated_contacts.map(c => `<span style="display:inline-block; margin-left: 6px; background: rgba(255,255,255,0.05); padding: 2px 7px; border-radius: 4px; border: 1px solid var(--border-subtle);">${escHtml(c.name)}${c.role ? ` (${escHtml(c.role)})` : ''}${c.phone ? ` Tel: ${escHtml(c.phone)}` : ''}</span>`).join('')}
           </div>
         ` : ''}
       </div>
@@ -4099,7 +4121,7 @@ function renderProfileDetail(profile) {
     <!-- Communication Touchpoints Ledger Section -->
     <div>
       <div style="display:flex; justify-content:space-between; align-items:center; border-bottom: 1px solid var(--border-subtle); padding-bottom:6px; margin: 20px 0 8px 0;">
-        <h3 style="font-size:13px; font-weight:700; text-transform:uppercase; color:var(--text-muted); margin:0;">📞 Touchpoint Logs & Grievances</h3>
+        <h3 style="font-size:13px; font-weight:700; text-transform:uppercase; color:var(--text-muted); margin:0;">Tel: Touchpoint Logs & Grievances</h3>
         <button class="btn btn-primary btn-sm" id="crm-log-touchpoint-btn" style="padding: 4px 10px; font-size:11px;">+ Log Touchpoint</button>
       </div>
       <div id="crm-touchpoints-list" style="display:flex; flex-direction:column; gap:8px;">
@@ -4136,7 +4158,7 @@ function renderProfileDetail(profile) {
       
       if (modal && emailField && dateField) {
         window.editingTouchpointId = null;
-        if (title) title.innerHTML = '📞 Log Communication Outcome';
+        if (title) title.innerHTML = 'Log Communication Outcome';
         
         emailField.value = profile.email;
         dateField.value = new Date().toISOString().split('T')[0];
@@ -4153,7 +4175,7 @@ function renderProfileDetail(profile) {
           grievanceToggle.style.background = 'transparent';
           grievanceToggle.style.color = 'var(--text-muted)';
           grievanceToggle.style.borderColor = 'var(--border-subtle)';
-          grievanceToggle.textContent = '⚠️ Mark as Grievance / Complaint';
+          grievanceToggle.textContent = 'Mark as Grievance / Complaint';
         }
         modal.classList.remove('hidden');
       }
@@ -4213,22 +4235,7 @@ document.querySelectorAll('.drawer-nav-item').forEach(item => {
   item.addEventListener('click', () => {
     const tab = item.dataset.tab;
     toggleDrawer(false);
-    
-    // De-activate all drawer items
-    document.querySelectorAll('.drawer-nav-item').forEach(d => d.classList.remove('active'));
-    item.classList.add('active');
-    
-    // Simulate main header tab click
-    const targetHeaderBtn = document.querySelector(`.tabs .tab-btn[data-tab="${tab}"]`);
-    if (targetHeaderBtn) {
-      targetHeaderBtn.click();
-    } else {
-      // If the tab is folded inside Priority Plus "More" dropdown:
-      const dropdownItem = document.querySelector(`.tab-overflow-dropdown .tab-btn[data-tab="${tab}"]`);
-      if (dropdownItem) {
-        dropdownItem.click();
-      }
-    }
+    switchTab(tab);
   });
 });
 
@@ -4349,7 +4356,7 @@ if (profileSaveBtn) {
     } catch (err) {
       showToast(err.message || 'Failed to save profile', 'error');
     } finally {
-      setLoading(profileSaveBtn, false, '💾 Save Profile Settings');
+      setLoading(profileSaveBtn, false, 'Save Profile Settings');
     }
   });
 }
@@ -4501,10 +4508,10 @@ async function loadTouchpointLogs(clientEmail) {
     listContainer.innerHTML = list.map(log => `
       <div style="background:var(--bg-elevated); padding:10px; border:1px solid var(--border-subtle); border-radius:var(--radius-sm); border-left: 3px solid ${log.has_grievance ? '#f43f5e' : 'var(--accent-primary)'}; display:flex; flex-direction:column; gap:4px; margin-bottom:8px;">
         <div style="display:flex; justify-content:space-between; align-items:center;">
-          <span style="font-weight:700; font-size:12.5px; color:var(--text-primary);">📅 ${escHtml(log.date)}</span>
+          <span style="font-weight:700; font-size:12.5px; color:var(--text-primary);">${escHtml(log.date)}</span>
           <div style="display:flex; align-items:center; gap:8px;">
-            <button class="btn btn-ghost btn-xs" style="padding: 2px 6px; font-size:11px; color:var(--accent-primary); border:1px solid rgba(129, 140, 248, 0.2);" onclick="editTouchpointById('${log.id}')">✏️ Edit</button>
-            ${log.has_grievance ? '<span style="font-size:10px; font-weight:700; background:rgba(244,63,94,0.1); color:#f43f5e; border:1px solid rgba(244,63,94,0.2); padding:1px 6px; border-radius:12px;">⚠️ GRIEVANCE</span>' : '<span style="font-size:10px; font-weight:700; background:rgba(99,102,241,0.1); color:var(--accent-primary); padding:1px 6px; border-radius:12px;">Touchpoint</span>'}
+            <button class="btn btn-ghost btn-xs" style="padding: 2px 6px; font-size:11px; color:var(--accent-primary); border:1px solid rgba(129, 140, 248, 0.2);" onclick="editTouchpointById('${log.id}')">Edit</button>
+            ${log.has_grievance ? '<span style="font-size:10px; font-weight:700; background:rgba(244,63,94,0.1); color:#f43f5e; border:1px solid rgba(244,63,94,0.2); padding:1px 6px; border-radius:12px;">GRIEVANCE</span>' : '<span style="font-size:10px; font-weight:700; background:rgba(99,102,241,0.1); color:var(--accent-primary); padding:1px 6px; border-radius:12px;">Touchpoint</span>'}
           </div>
         </div>
         <div style="font-weight:600; font-size:13px; color:var(--text-primary); margin-top:2px;">Topic: ${escHtml(log.topic)}</div>
@@ -4537,12 +4544,12 @@ if (grievanceToggleBtn) {
       grievanceToggleBtn.style.background = 'rgba(244, 63, 94, 0.12)';
       grievanceToggleBtn.style.color = '#f43f5e';
       grievanceToggleBtn.style.borderColor = 'rgba(244, 63, 94, 0.5)';
-      grievanceToggleBtn.textContent = '⚠️ Grievance FLAGGED ✓ (Click to remove)';
+      grievanceToggleBtn.textContent = 'Grievance Flagged (Click to remove)';
     } else {
       grievanceToggleBtn.style.background = 'transparent';
       grievanceToggleBtn.style.color = 'var(--text-muted)';
       grievanceToggleBtn.style.borderColor = 'var(--border-subtle)';
-      grievanceToggleBtn.textContent = '⚠️ Mark as Grievance / Complaint';
+      grievanceToggleBtn.textContent = 'Mark as Grievance / Complaint';
     }
   });
 }
@@ -4629,7 +4636,7 @@ window.editTouchpointById = (logId) => {
   
   if (modal && emailField && dateField && topicField && outcomeField) {
     window.editingTouchpointId = log.id;
-    if (title) title.innerHTML = '✏️ Edit Communication Outcome';
+    if (title) title.innerHTML = 'Edit Communication Outcome';
     
     emailField.value = log.client_email;
     dateField.value = log.date;
@@ -4642,12 +4649,12 @@ window.editTouchpointById = (logId) => {
         grievanceToggleBtn.style.background = 'rgba(244, 63, 94, 0.12)';
         grievanceToggleBtn.style.color = '#f43f5e';
         grievanceToggleBtn.style.borderColor = 'rgba(244, 63, 94, 0.5)';
-        grievanceToggleBtn.textContent = '⚠️ Grievance FLAGGED ✓ (Click to remove)';
+        grievanceToggleBtn.textContent = 'Grievance Flagged (Click to remove)';
       } else {
         grievanceToggleBtn.style.background = 'transparent';
         grievanceToggleBtn.style.color = 'var(--text-muted)';
         grievanceToggleBtn.style.borderColor = 'var(--border-subtle)';
-        grievanceToggleBtn.textContent = '⚠️ Mark as Grievance / Complaint';
+        grievanceToggleBtn.textContent = 'Mark as Grievance / Complaint';
       }
     }
     
@@ -4666,7 +4673,7 @@ async function loadR2Documents() {
   const refreshBtn = document.getElementById('refresh-r2-docs-btn');
   if (grid) {
     grid.innerHTML = `<div class="empty-state" style="grid-column: 1 / -1; padding: 40px 20px;">
-      <div class="empty-icon">📁</div>
+      
       <p style="font-size:15px; font-weight:600; color:var(--text-primary); margin-bottom:6px;">Connecting to Cloudflare R2 Vault...</p>
       <p style="font-size:13px; color:var(--text-muted);">Fetching your multi-tenant encrypted files...</p>
     </div>`;
@@ -4709,7 +4716,7 @@ async function loadR2Documents() {
     showToast(`Failed to load R2 documents: ${err.message}`, 'error');
     if (grid) {
       grid.innerHTML = `<div class="empty-state" style="grid-column: 1 / -1; padding: 40px 20px;">
-        <div class="empty-icon">⚠️</div>
+        
         <p style="font-size:15px; font-weight:600; color:#f87171; margin-bottom:6px;">Failed to load documents</p>
         <p style="font-size:13px; color:var(--text-muted);">${err.message || 'Error connecting to R2'}</p>
       </div>`;
@@ -4861,72 +4868,7 @@ function formatHumanDate(dateStr) {
   }
 }
 
-function renderMarkdownHtml(markdownReport) {
-  if (!markdownReport) return '';
-
-  let text = markdownReport;
-
-  // 1. Parse Markdown Tables (| Col 1 | Col 2 |)
-  text = text.replace(/((?:^|\n)\|[^\n]+\|\r?\n\|[\s\-:|]+\|\r?\n(?:\|[^\n]+\|\r?\n?)+)/g, (tableBlock) => {
-    const lines = tableBlock.trim().split('\n').filter(l => l.trim().startsWith('|'));
-    if (lines.length < 2) return tableBlock;
-
-    const parseRow = (line) => line.split('|').slice(1, -1).map(c => c.trim());
-    const headerCols = parseRow(lines[0]);
-    const bodyRows = lines.slice(2).map(parseRow);
-
-    const thead = `<thead><tr style="background: rgba(56, 189, 248, 0.12); border-bottom: 2px solid rgba(56, 189, 248, 0.35);">${headerCols.map(c => `<th style="padding: 10px 14px; text-align: left; font-size: 11.5px; font-weight: 700; color: #38bdf8; text-transform: uppercase;">${c}</th>`).join('')}</tr></thead>`;
-    
-    const tbody = `<tbody>${bodyRows.map((row, idx) => `
-      <tr style="background: ${idx % 2 === 0 ? 'rgba(255,255,255,0.02)' : 'rgba(255,255,255,0.05)'}; border-bottom: 1px solid var(--border-subtle);">
-        ${row.map(c => `<td style="padding: 9px 14px; font-size: 12.5px; color: var(--text-primary); vertical-align: middle;">${c}</td>`).join('')}
-      </tr>
-    `).join('')}</tbody>`;
-
-    return `<div style="overflow-x: auto; margin: 16px 0; border: 1px solid var(--border-subtle); border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,0.25);"><table style="width: 100%; border-collapse: collapse;">${thead}${tbody}</table></div>`;
-  });
-
-  // 2. Headers
-  text = text
-    .replace(/^#### (.*$)/gim, '<h4 style="font-size:13.5px; font-weight:700; color:#38bdf8; margin:16px 0 6px 0;">$1</h4>')
-    .replace(/^### (.*$)/gim, '<h3 style="font-size:15px; font-weight:700; color:var(--text-primary); margin:18px 0 8px 0; border-bottom:1px solid var(--border-subtle); padding-bottom:5px;">$1</h3>')
-    .replace(/^## (.*$)/gim, '<h2 style="font-size:17px; font-weight:800; color:var(--text-primary); margin:22px 0 10px 0; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:6px;">$1</h2>')
-    .replace(/^# (.*$)/gim, '<h1 style="font-size:20px; font-weight:800; color:var(--text-primary); margin:0 0 14px 0; border-bottom: 2px solid var(--border-subtle); padding-bottom: 8px;">$1</h1>');
-
-  // 3. Bold, Italic & Inline Code
-  text = text
-    .replace(/\*\*(.*?)\*\*/g, '<strong style="color:var(--text-primary); font-weight:700;">$1</strong>')
-    .replace(/\*(.*?)\*/g, '<em>$1</em>')
-    .replace(/`([^`]+)`/g, '<code style="background:rgba(255,255,255,0.06); padding:2px 6px; border-radius:4px; font-family:var(--font-mono); font-size:12px; color:#38bdf8;">$1</code>');
-
-  // 4. Numbered Lists (1. Item)
-  text = text.replace(/(?:^|\n)(\d+\.\s+[^\n]+(?:\n(?!\d+\.|\*|-|#)[^\n]+)*)+/g, (match) => {
-    const items = match.trim().split(/\n(?=\d+\.\s+)/);
-    const liHtml = items.map(it => {
-      const content = it.replace(/^\d+\.\s+/, '').trim();
-      return `<li style="margin-bottom: 8px; line-height: 1.5; color: var(--text-primary);">${content}</li>`;
-    }).join('');
-    return `<ol style="padding-left: 24px; margin: 12px 0;">${liHtml}</ol>`;
-  });
-
-  // 5. Bullet Lists (* Item or - Item)
-  text = text.replace(/(?:^|\n)([\*\-]\s+[^\n]+(?:\n(?![\*\-]|\d+\.|#)[^\n]+)*)+/g, (match) => {
-    const items = match.trim().split(/\n(?=[\*\-]\s+)/);
-    const liHtml = items.map(it => {
-      const content = it.replace(/^[\*\-]\s+/, '').trim();
-      return `<li style="margin-bottom: 6px; line-height: 1.5; color: var(--text-primary);">${content}</li>`;
-    }).join('');
-    return `<ul style="padding-left: 20px; margin: 10px 0;">${liHtml}</ul>`;
-  });
-
-  // 6. Horizontal Rules
-  text = text.replace(/^---$/gim, '<hr style="border: 0; height: 1px; background: var(--border-subtle); margin: 16px 0;" />');
-
-  // 7. Paragraphs
-  text = text.replace(/\n\n+/g, '<p style="margin: 10px 0;"></p>');
-
-  return text;
-}
+// (renderMarkdownHtml is modularized and imported from ./modules/markdown.js)
 
 async function loadPipelineBoard() {
   const refreshBtn = document.getElementById('pipeline-refresh-btn');
@@ -5000,11 +4942,11 @@ async function loadPipelineBoard() {
 
           let statusBadgeHtml = '';
           if (isVacation) {
-            statusBadgeHtml = `<span style="background: rgba(245, 158, 11, 0.15); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.3); padding: 2px 7px; border-radius: 4px; font-size: 10.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;">🏖️ Away ${formattedResume ? 'till ' + escHtml(formattedResume) : ''}</span>`;
+            statusBadgeHtml = `<span style="background: rgba(245, 158, 11, 0.15); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.3); padding: 2px 7px; border-radius: 4px; font-size: 10.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;">Away ${formattedResume ? 'till ' + escHtml(formattedResume) : ''}</span>`;
           } else if (hasBlocker) {
-            statusBadgeHtml = `<span style="background: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); padding: 2px 7px; border-radius: 4px; font-size: 10.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;">⚠️ ${escHtml(blockers[0].description || 'Blocker')}</span>`;
+            statusBadgeHtml = `<span style="background: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); padding: 2px 7px; border-radius: 4px; font-size: 10.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;">${escHtml(blockers[0].description || 'Blocker')}</span>`;
           } else {
-            statusBadgeHtml = `<span style="background: rgba(52, 211, 153, 0.1); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.25); padding: 2px 6px; border-radius: 4px; font-size: 10.5px; font-weight: 600;">🟢 Active</span>`;
+            statusBadgeHtml = `<span style="background: rgba(52, 211, 153, 0.1); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.25); padding: 2px 6px; border-radius: 4px; font-size: 10.5px; font-weight: 600;">Active Active</span>`;
           }
 
           const nextTask = item.next_action && item.next_action.task ? item.next_action.task : '';
@@ -5014,14 +4956,14 @@ async function loadPipelineBoard() {
           if (contacts.length > 0) {
             associatedContactsHtml = `
               <div style="font-size: 11px; color: var(--text-muted); margin-top: 5px; background: rgba(0,0,0,0.14); padding: 5px 8px; border-radius: 5px; border: 1px solid var(--border-subtle);">
-                <div style="font-weight: 700; color: var(--text-secondary); font-size: 10px; text-transform: uppercase; margin-bottom: 3px;">👥 Associated Contacts (${contacts.length}):</div>
+                <div style="font-weight: 700; color: var(--text-secondary); font-size: 10px; text-transform: uppercase; margin-bottom: 3px;"> Associated Contacts (${contacts.length}):</div>
                 <div style="display: flex; flex-direction: column; gap: 3px;">
                   ${contacts.map(c => `
                     <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 10.5px;">
                       <a href="javascript:void(0)" class="client-contact-link" data-name="${escHtml(c.name)}" data-company="${escHtml(item.company_name)}" data-email="${escHtml(c.email || '')}" data-phone="${escHtml(c.phone || '')}" data-role="${escHtml(c.role || 'Associated Contact')}" style="color: #38bdf8; text-decoration: underline; font-weight: 600; cursor: pointer;">
                         ${escHtml(c.name)} ${c.role ? `<span style="color: rgba(56,189,248,0.7); font-weight: normal;">(${escHtml(c.role)})</span>` : ''}
                       </a>
-                      <span style="color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${c.email ? escHtml(c.email) : ''}${c.phone ? ' · 📞 ' + escHtml(c.phone) : ''}</span>
+                      <span style="color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${c.email ? escHtml(c.email) : ''}${c.phone ? ' · Tel: ' + escHtml(c.phone) : ''}</span>
                     </div>
                   `).join('')}
                 </div>
@@ -5035,10 +4977,10 @@ async function loadPipelineBoard() {
                 <h4 style="margin: 0; font-size: 14px; font-weight: 700; color: var(--text-primary);">${escHtml(item.company_name)}</h4>
                 <div style="font-size: 11.5px; color: var(--text-muted); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 3px;">
                   <a href="javascript:void(0)" class="client-contact-link" data-name="${escHtml(item.client_name)}" data-company="${escHtml(item.company_name)}" data-email="${escHtml(item.client_email || '')}" data-phone="${escHtml(item.client_phone || '')}" data-role="Primary Contact" style="color: #38bdf8; text-decoration: underline; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 3px;">
-                    <span>👤</span> <span>${escHtml(item.client_name)}</span>
+                     <span>${escHtml(item.client_name)}</span>
                   </a>
                   ${item.client_email ? `<span style="color: var(--text-secondary);">&lt;${escHtml(item.client_email)}&gt;</span>` : ''}
-                  ${item.client_phone ? `<span style="color: var(--text-secondary);">📞 ${escHtml(item.client_phone)}</span>` : ''}
+                  ${item.client_phone ? `<span style="color: var(--text-secondary);">Tel: ${escHtml(item.client_phone)}</span>` : ''}
                 </div>
                 ${associatedContactsHtml}
               </div>
@@ -5065,7 +5007,7 @@ async function loadPipelineBoard() {
 
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 2px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.05);">
               <button class="btn btn-secondary btn-sm btn-client-history" data-id="${item.id}" data-company="${escHtml(item.company_name)}" style="height: 25px; padding: 0 8px; font-size: 11px; display: inline-flex; align-items: center; gap: 4px; border-radius: 4px;">
-                <span>📜</span> History & Dossier
+                History & Dossier
               </button>
               <span style="font-size: 10px; color: var(--text-muted);">${item.last_updated_at ? formatHumanDate(item.last_updated_at) : ''}</span>
             </div>
@@ -5099,7 +5041,7 @@ async function loadPipelineBoard() {
   } catch (err) {
     showToast(err.message || 'Failed to load pipeline board.', 'error');
   } finally {
-    if (refreshBtn) setLoading(refreshBtn, false, '🔄 Refresh');
+    if (refreshBtn) setLoading(refreshBtn, false, 'Refresh');
   }
 }
 
@@ -5168,7 +5110,7 @@ async function handleLogIncident() {
         alertEl.style.border = '1px solid rgba(56, 189, 248, 0.35)';
         alertEl.style.color = '#38bdf8';
         alertEl.innerHTML = `
-          <span style="font-size: 16px;">🔗</span>
+          
           <div>
             <strong>Matched Existing Account:</strong> Updating pipeline intelligence for <strong>${escHtml(preview.company_name)}</strong>.
           </div>
@@ -5178,7 +5120,7 @@ async function handleLogIncident() {
         alertEl.style.border = '1px solid rgba(16, 185, 129, 0.35)';
         alertEl.style.color = '#10b981';
         alertEl.innerHTML = `
-          <span style="font-size: 16px;">✨</span>
+          <span style="font-size: 16px;"></span>
           <div>
             <strong>New Account:</strong> Will create a new pipeline account card for <strong>${escHtml(preview.company_name)}</strong>.
           </div>
@@ -5196,7 +5138,7 @@ async function handleLogIncident() {
         contactsList.innerHTML = contacts.map(c => `
           <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(0,0,0,0.15); padding: 5px 8px; border-radius: 4px; font-size: 11px;">
             <span><strong>${escHtml(c.name)}</strong> ${c.role ? `<span style="color:#38bdf8;">(${escHtml(c.role)})</span>` : ''}</span>
-            <span style="color: var(--text-muted); font-size: 10.5px;">${c.email ? escHtml(c.email) : ''}${c.phone ? ' · 📞 ' + escHtml(c.phone) : ''}</span>
+            <span style="color: var(--text-muted); font-size: 10.5px;">${c.email ? escHtml(c.email) : ''}${c.phone ? ' · Tel: ' + escHtml(c.phone) : ''}</span>
           </div>
         `).join('');
       } else {
@@ -5313,7 +5255,7 @@ if (commitPipelineConfirmBtn) {
       closePipelineConfirmModal();
       if (pipelineIncidentInput) pipelineIncidentInput.value = '';
 
-      showToast(`✓ Confirmed & stored for ${data.company_name || payload.company_name}!`, 'success');
+      showToast(`Confirmed & stored for ${data.company_name || payload.company_name}!`, 'success');
 
       if (pipelineIncidentStatusPill) {
         pipelineIncidentStatusPill.style.display = 'block';
@@ -5321,7 +5263,7 @@ if (commitPipelineConfirmBtn) {
         pipelineIncidentStatusPill.innerHTML = `
           <span style="color: #38bdf8; font-weight: 600;">Saved:</span> ${escHtml(data.company_name || payload.company_name)} 
           · Stage: <strong>${escHtml(data.deal_stage || payload.deal_stage)}</strong>
-          ${data.availability && data.availability.status === 'ON_VACATION' ? ` · 🏖️ On Vacation ${resume ? '(till ' + escHtml(resume) + ')' : ''}` : ''}
+          ${data.availability && data.availability.status === 'ON_VACATION' ? ` · On Vacation ${resume ? '(till ' + escHtml(resume) + ')' : ''}` : ''}
         `;
         setTimeout(() => {
           if (pipelineIncidentStatusPill) pipelineIncidentStatusPill.style.display = 'none';
@@ -5333,7 +5275,7 @@ if (commitPipelineConfirmBtn) {
     } catch (err) {
       showToast(err.message || 'Failed to save confirmed update.', 'error');
     } finally {
-      setLoading(commitPipelineConfirmBtn, false, '✓ Confirm & Save to Pipeline & Directory');
+      setLoading(commitPipelineConfirmBtn, false, 'Confirm & Save to Pipeline & Directory');
     }
   });
 }
@@ -5358,7 +5300,7 @@ const pipelineReportModal = document.getElementById('pipeline-report-modal');
 const pipelineReportBody = document.getElementById('pipeline-report-body');
 const closePipelineReportBtn = document.getElementById('close-pipeline-report-btn');
 
-function openPipelineReportModal(markdownReport, title = 'Pipeline Intelligence Report', icon = '📊') {
+function openPipelineReportModal(markdownReport, title = 'Pipeline Intelligence Report', icon = '') {
   if (!pipelineReportModal || !pipelineReportBody) return;
   const titleEl = document.getElementById('pipeline-report-title');
   const iconEl = document.getElementById('pipeline-report-icon');
@@ -5412,7 +5354,7 @@ async function handleRunPipelineQuery(queryText) {
       pipelineQueryAnswerText.innerHTML = renderMarkdownHtml(answer);
       pipelineQueryInlineAnswer.style.display = 'block';
     } else {
-      openPipelineReportModal(answer, `Answer: "${queryText}"`, '💡');
+      openPipelineReportModal(answer, `Answer: "${queryText}"`, 'Direct Answer');
     }
   } catch (err) {
     showToast(err.message || 'Pipeline query failed.', 'error');
@@ -5442,11 +5384,11 @@ if (pipelineGenReportBtn) {
       idToken = await currentUser.getIdToken();
       const defaultQuery = 'Generate a comprehensive, executive sales stages report. State the exact total open sales and value, explicitly break down how many deals are in the final stage of closure with client names and vacation/availability alerts, highlight any blockers, and state recommended next actions.';
       const res = await queryPipeline(idToken, defaultQuery);
-      openPipelineReportModal(res.markdown_report || 'No report generated.', 'Executive Sales Stages Report', '📊');
+      openPipelineReportModal(res.markdown_report || 'No report generated.', 'Executive Sales Stages Report', '');
     } catch (err) {
       showToast(err.message || 'Failed to generate report.', 'error');
     } finally {
-      setLoading(pipelineGenReportBtn, false, '📊 Generate Sales Stages Report');
+      setLoading(pipelineGenReportBtn, false, 'Generate Sales Stages Report');
     }
   });
 }
@@ -5500,11 +5442,11 @@ function renderTimelineView(clientInfo, incidents) {
             </a>
           </span>
           ${clientInfo.client_email ? `<span style="color: var(--text-secondary);">&lt;${escHtml(clientInfo.client_email)}&gt;</span>` : ''}
-          ${clientInfo.client_phone ? `<span style="color: var(--text-secondary);">📞 ${escHtml(clientInfo.client_phone)}</span>` : ''}
+          ${clientInfo.client_phone ? `<span style="color: var(--text-secondary);">Tel: ${escHtml(clientInfo.client_phone)}</span>` : ''}
         </div>
         ${contacts.length > 0 ? `
           <div style="margin-top: 8px; background: rgba(0,0,0,0.18); padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border-subtle);">
-            <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 5px;">👥 Complete Associated Team (${contacts.length}):</div>
+            <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 5px;"> Complete Associated Team (${contacts.length}):</div>
             <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px;">
               ${contacts.map(c => `
                 <div style="background: var(--bg-surface); padding: 6px 10px; border-radius: 4px; border: 1px solid var(--border-subtle); font-size: 11px;">
@@ -5514,7 +5456,7 @@ function renderTimelineView(clientInfo, incidents) {
                     </a>
                   </div>
                   <div style="color: var(--text-secondary); font-size: 10.5px; margin-top: 2px;">
-                    ${c.email ? `📧 ${escHtml(c.email)}` : ''} ${c.phone ? ` · 📞 ${escHtml(c.phone)}` : ''}
+                    ${c.email ? `${escHtml(c.email)}` : ''} ${c.phone ? ` · Tel: ${escHtml(c.phone)}` : ''}
                   </div>
                 </div>
               `).join('')}
@@ -5531,8 +5473,8 @@ function renderTimelineView(clientInfo, incidents) {
         </div>
         <div>
           ${isVacation 
-            ? `<span style="background: rgba(245, 158, 11, 0.15); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.3); padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: 700;">🏖️ Away till ${escHtml(resume || 'TBD')}</span>`
-            : `<span style="background: rgba(52, 211, 153, 0.1); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.25); padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: 600;">🟢 Active</span>`
+            ? `<span style="background: rgba(245, 158, 11, 0.15); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.3); padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: 700;">Away till ${escHtml(resume || 'TBD')}</span>`
+            : `<span style="background: rgba(52, 211, 153, 0.1); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.25); padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: 600;">Active Active</span>`
           }
         </div>
       </div>
@@ -5543,7 +5485,7 @@ function renderTimelineView(clientInfo, incidents) {
     clientHistoryBody.innerHTML = `
       ${headerHtml}
       <div style="padding: 40px 20px; text-align: center; color: var(--text-muted);">
-        <div style="font-size: 32px; margin-bottom: 8px;">📭</div>
+        
         <div style="font-size: 13.5px; font-weight: 600;">No incident or discussion updates logged yet.</div>
         <div style="font-size: 12px; margin-top: 4px;">Log an update in the Client Pipeline input bar to start tracking.</div>
       </div>
@@ -5573,7 +5515,7 @@ function renderTimelineView(clientInfo, incidents) {
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
             <div style="font-size: 12px; font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">
               <span>Update #${index + 1}</span>
-              ${incVacation ? `<span style="background: rgba(245, 158, 11, 0.15); color: #f59e0b; padding: 1px 6px; border-radius: 3px; font-size: 10px;">🏖️ Vacation (till ${escHtml(incResume)})</span>` : ''}
+              ${incVacation ? `<span style="background: rgba(245, 158, 11, 0.15); color: #f59e0b; padding: 1px 6px; border-radius: 3px; font-size: 10px;">Away Vacation (till ${escHtml(incResume)})</span>` : ''}
               ${ext.deal_stage ? `<span style="background: rgba(56, 189, 248, 0.1); color: #38bdf8; padding: 1px 6px; border-radius: 3px; font-size: 10px;">${escHtml(ext.deal_stage)}</span>` : ''}
             </div>
             <div style="font-size: 11px; color: var(--text-muted);">${escHtml(timeFormatted)}</div>
@@ -5657,7 +5599,7 @@ if (generateClientDossierBtn) {
     } catch (err) {
       showToast(err.message || 'Failed to generate deal dossier.', 'error');
     } finally {
-      setLoading(generateClientDossierBtn, false, '📄 Generate Deal Dossier');
+      setLoading(generateClientDossierBtn, false, 'Generate Deal Dossier');
     }
   });
 }
@@ -5748,13 +5690,13 @@ function openContactCardModal(contact) {
       <!-- Contact Channels Grid -->
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
         <div style="background: var(--bg-elevated); padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-subtle);">
-          <div style="font-size: 10.5px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 3px;">📧 Email Address</div>
+          <div style="font-size: 10.5px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 3px;">Email Address</div>
           <div style="font-size: 13px; font-weight: 600; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
             ${email ? `<a href="mailto:${escHtml(email)}" style="color: #38bdf8; text-decoration: none;">${escHtml(email)}</a>` : '<span style="color: var(--text-muted); font-weight: normal; font-style: italic;">No email recorded</span>'}
           </div>
         </div>
         <div style="background: var(--bg-elevated); padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-subtle);">
-          <div style="font-size: 10.5px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 3px;">📞 Phone Number</div>
+          <div style="font-size: 10.5px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 3px;">Tel: Phone Number</div>
           <div style="font-size: 13px; font-weight: 600; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
             ${phone ? `<a href="tel:${escHtml(phone)}" style="color: #38bdf8; text-decoration: none;">${escHtml(phone)}</a>` : '<span style="color: var(--text-muted); font-weight: normal; font-style: italic;">No phone recorded</span>'}
           </div>
@@ -5763,7 +5705,7 @@ function openContactCardModal(contact) {
 
       <!-- Commercial Pipeline Status Card -->
       <div style="background: rgba(56, 189, 248, 0.05); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 8px; padding: 12px 14px;">
-        <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: #38bdf8; margin-bottom: 8px;">💼 Active Commercial Intelligence</div>
+        <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: #38bdf8; margin-bottom: 8px;"> Active Commercial Intelligence</div>
         <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;">
           <div style="background: var(--bg-surface); padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border-subtle);">
             <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Deal Stage</div>
@@ -5776,7 +5718,7 @@ function openContactCardModal(contact) {
           <div style="background: var(--bg-surface); padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border-subtle);">
             <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Availability</div>
             <div style="font-size: 12px; font-weight: 700; color: ${isVacation ? '#f59e0b' : '#34d399'}; margin-top: 2px;">
-              ${isVacation ? `🏖️ Away ${resume ? '(till ' + escHtml(resume) + ')' : ''}` : '🟢 Available'}
+              ${isVacation ? `Away ${resume ? '(till ' + escHtml(resume) + ')' : ''}` : 'Available'}
             </div>
           </div>
         </div>
@@ -5797,7 +5739,7 @@ function openContactCardModal(contact) {
       <!-- Associated Tasks & Tickets -->
       <div>
         <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px;">
-          📋 Active Tasks &amp; Tickets (${associatedTasks.length}):
+          Active Tasks &amp; Tickets (${associatedTasks.length}):
         </div>
         ${associatedTasks.length === 0 ? `
           <div style="font-size: 12px; color: var(--text-muted); font-style: italic;">No active task tickets for this individual.</div>

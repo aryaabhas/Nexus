@@ -57,7 +57,7 @@ export function renderEmailList(emails, onSummarize, onSelectChange, onOpenDetai
 
   if (!emails || emails.length === 0) {
     list.innerHTML = `<div class="empty-state">
-      <div class="empty-icon">📭</div>
+      
       <p>No emails found. Try adjusting the sender or date filter.</p>
     </div>`;
     return;
@@ -87,21 +87,21 @@ export function renderEmailList(emails, onSummarize, onSelectChange, onOpenDetai
       </div>
       <div class="email-card-footer">
         <button class="btn btn-summarize ${email.is_summarized ? 'hidden' : ''}" data-id="${email.id}">
-          <span class="btn-icon">✦</span> Summarize
+          Summarize
         </button>
         <div class="summary-badge-wrapper ${email.is_summarized ? '' : 'hidden'}" style="display:flex; align-items:center; gap:8px;">
           <span class="summary-badge">
-            ${email.is_clubbed ? `✦ Summarized in Thread (${email.email_count || 'Group'})` : '✦ Summarized'}
+            ${email.is_clubbed ? `Summarized in Thread (${email.email_count || 'Group'})` : 'Summarized'}
           </span>
           <button class="btn-resummarize btn-send-summary" data-id="${email.id}" title="Delete previous summary & re-summarize">
-            🔄 Re-summarize
+            Re-summarize
           </button>
         </div>
       </div>
       <div class="summary-body ${email.is_summarized ? '' : 'hidden'}">
         ${email.is_summarized ? `
           <div class="summary-content">
-            <div class="summary-label">✦ AI Summary</div>
+            <div class="summary-label">AI Summary</div>
             <p>${escHtml(email.summary)}</p>
           </div>
         ` : ''}
@@ -159,12 +159,12 @@ export function renderInlineSummary(card, summary, isClub = false, clubCount = 0
   const btn = card.querySelector('.btn-summarize');
   body.innerHTML = `
     <div class="summary-content">
-      <div class="summary-label">✦ AI Summary</div>
+      <div class="summary-label">AI Summary</div>
       <p>${escHtml(summary)}</p>
     </div>
   `;
   body.classList.remove('hidden');
-  if (badge) badge.textContent = isClub ? `✦ Summarized in Thread (${clubCount} Emails)` : '✦ Summarized';
+  if (badge) badge.textContent = isClub ? `Summarized in Thread (${clubCount} Emails)` : 'Summarized';
   if (badgeWrapper) badgeWrapper.classList.remove('hidden');
   if (btn) btn.classList.add('hidden');
   card.classList.add('summarized');
@@ -177,7 +177,7 @@ export function renderSummaryCards(summaries, onForward, onDelete) {
 
   if (!summaries || summaries.length === 0) {
     grid.innerHTML = `<div class="empty-state">
-      <div class="empty-icon">🗂️</div>
+      
       <p>No summaries stored yet. Summarize some emails first.</p>
     </div>`;
     return;
@@ -197,14 +197,14 @@ export function renderSummaryCards(summaries, onForward, onDelete) {
       <p class="sc-summary">${escHtml(s.summary)}</p>
       <div class="sc-footer" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
         <span class="sc-tag ${isClub ? 'club-tag' : ''}">
-          ${isClub ? `✦ Thread Summary (${s.email_count || 'Multi'} Emails)` : '✦ Summarized'}
+          ${isClub ? `Thread Summary (${s.email_count || 'Multi'} Emails)` : 'Summarized'}
         </span>
         <div style="display:flex; gap:6px;">
           <button class="btn-send-summary btn-forward" data-subject="${escHtml(s.subject || '')}" data-summary="${escHtml(s.summary)}">
-            ✉️ Forward
+            Forward
           </button>
           <button class="btn-send-summary btn-delete-card" style="color:#f87171;" data-id="${escHtml(deleteId)}" title="Delete this summary from FAISS">
-            🗑️ Delete
+            Delete
           </button>
         </div>
       </div>
@@ -245,7 +245,7 @@ export function renderSearchResults(results, aiAnswer = '') {
   if (!results || results.length === 0) {
     if (topMatchContainer) {
       topMatchContainer.innerHTML = `<div class="empty-state">
-        <div class="empty-icon">🔍</div>
+        
         <p>No high-confidence semantic matches found. Try refining your keywords!</p>
       </div>`;
     }
@@ -264,7 +264,7 @@ export function renderSearchResults(results, aiAnswer = '') {
     aiAnswerCard.style.boxShadow = '0 4px 20px rgba(139, 92, 246, 0.12)';
     aiAnswerCard.innerHTML = `
       <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-weight: 700; color: #a78bfa; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em;">
-        <span>✨</span> AI Direct Answer
+        AI Direct Answer
       </div>
       <p style="font-size: 14px; line-height: 1.6; color: var(--text-primary); margin: 0; font-weight: 500;">
         ${escHtml(aiAnswer)}
@@ -283,7 +283,7 @@ export function renderSearchResults(results, aiAnswer = '') {
     card.style.boxShadow = '0 8px 30px rgba(99,102,241,0.15)';
     card.style.background = 'rgba(99,102,241,0.04)';
     card.innerHTML = `
-      <div style="background:var(--accent-primary); color:white; font-size:10px; font-weight:700; text-transform:uppercase; padding:3px 10px; border-radius:3px; display:inline-block; margin-bottom:12px;">🎯 Best Match (Top-1)</div>
+      <div style="background:var(--accent-primary); color:white; font-size:10px; font-weight:700; text-transform:uppercase; padding:3px 10px; border-radius:3px; display:inline-block; margin-bottom:12px;"> Best Match (Top-1)</div>
       <div class="sr-body">
         <div class="sr-meta">
           <span class="sr-from" style="font-weight:700; color:var(--text-primary);">${escHtml(topDoc.from)}</span>
@@ -359,7 +359,7 @@ export function renderActivityLogs(logs) {
 
   if (!logs || logs.length === 0) {
     container.innerHTML = `<div class="empty-state">
-      <div class="empty-icon">📋</div>
+      
       <p>No activity logs recorded yet.</p>
     </div>`;
     return;
@@ -407,7 +407,7 @@ export function renderR2Documents(documents, onDelete, onPreview) {
 
   if (!documents || documents.length === 0) {
     container.innerHTML = `<div class="empty-state" style="grid-column: 1 / -1; padding: 40px 20px;">
-      <div class="empty-icon">📁</div>
+      
       <p style="font-size:15px; font-weight:600; color:var(--text-primary); margin-bottom:6px;">No documents found matching this filter.</p>
       <p style="font-size:13px; color:var(--text-muted);">Incoming email attachments and outgoing sent files will automatically appear here.</p>
     </div>`;
@@ -421,17 +421,17 @@ export function renderR2Documents(documents, onDelete, onPreview) {
 
     const isIncoming = doc.direction === 'incoming';
     const directionBadge = isIncoming
-      ? `<span style="background: rgba(52, 211, 153, 0.12); color: #34d399; font-weight: 700; font-size: 11px; padding: 3px 8px; border-radius: 4px; border: 1px solid rgba(52, 211, 153, 0.25);">📥 Received</span>`
-      : `<span style="background: rgba(96, 165, 250, 0.12); color: #60a5fa; font-weight: 700; font-size: 11px; padding: 3px 8px; border-radius: 4px; border: 1px solid rgba(96, 165, 250, 0.25);">📤 Sent</span>`;
+      ? `<span style="background: rgba(52, 211, 153, 0.12); color: #34d399; font-weight: 700; font-size: 11px; padding: 3px 8px; border-radius: 4px; border: 1px solid rgba(52, 211, 153, 0.25);">Received</span>`
+      : `<span style="background: rgba(96, 165, 250, 0.12); color: #60a5fa; font-weight: 700; font-size: 11px; padding: 3px 8px; border-radius: 4px; border: 1px solid rgba(96, 165, 250, 0.25);">Sent</span>`;
 
     const associatedLabel = isIncoming ? 'From' : 'To';
     const ext = (doc.filename || '').split('.').pop().toLowerCase();
-    let fileIcon = '📄';
-    if (['pdf'].includes(ext)) fileIcon = '📕';
-    else if (['doc', 'docx'].includes(ext)) fileIcon = '📘';
-    else if (['xls', 'xlsx', 'csv'].includes(ext)) fileIcon = '📗';
-    else if (['png', 'jpg', 'jpeg', 'webp', 'svg'].includes(ext)) fileIcon = '🖼️';
-    else if (['zip', 'rar', 'tar', 'gz', '7z'].includes(ext)) fileIcon = '📦';
+    let fileIcon = ext.toUpperCase() || 'FILE';
+    if (['pdf'].includes(ext)) fileIcon = 'PDF';
+    else if (['doc', 'docx'].includes(ext)) fileIcon = 'DOC';
+    else if (['xls', 'xlsx', 'csv'].includes(ext)) fileIcon = 'XLS';
+    else if (['png', 'jpg', 'jpeg', 'webp', 'svg'].includes(ext)) fileIcon = 'IMG';
+    else if (['zip', 'rar', 'tar', 'gz', '7z'].includes(ext)) fileIcon = 'ZIP';
 
     let formattedSize = '';
     if (doc.size_bytes > 0) {
@@ -481,7 +481,7 @@ export function renderR2Documents(documents, onDelete, onPreview) {
             <span style="font-size: 11px; color: var(--text-muted);">No link</span>
           `}
           <button class="btn btn-ghost btn-sm btn-delete-r2" data-key="${escHtml(doc.key)}" style="padding: 4px 8px; color: #f87171; border-color: transparent;" title="Delete file from R2">
-            🗑️
+            Delete
           </button>
         </div>
       </div>
