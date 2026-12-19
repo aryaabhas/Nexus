@@ -68,10 +68,10 @@ async def delete_summary_route(
     if not target_id:
         raise HTTPException(status_code=400, detail="message_id is required")
 
-    print(f"[Terminal Log] [Delete] Action: Delete Summary for ID '{target_id}' requested by {user.get('email')}")
-    removed = vector_store.delete_document(target_id)
     uid = user.get("uid", "")
     email_addr = user.get("email") or ""
+    print(f"[Terminal Log] [Delete] Action: Delete Summary for ID '{target_id}' requested by {user.get('email')}")
+    removed = vector_store.delete_document(target_id, uid=uid)
     if not removed:
         print(f"[Terminal Log] [Warning] Summary '{target_id}' not found in vector store")
         log_service.add_log(uid, email_addr, "DELETE_SUMMARY", f"Failed to delete summary (ID: {target_id}). Summary not found.", "ERROR")

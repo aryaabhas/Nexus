@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 from middleware.firebase_auth import get_current_user
 from pydantic import BaseModel
 from db import profiles_collection
+from services import log_service
 
 router = APIRouter(prefix="/api/profile", tags=["profile"])
 
@@ -42,5 +43,13 @@ async def save_profile(body: UserProfileSchema, user: dict = Depends(get_current
         {"uid": uid},
         {"$set": {"uid": uid, **profile_data}},
         upsert=True
+    )
+    email_addr = user.get("email") or ""
+    log_service.add_log(
+        uid,
+        email_addr,
+        "UPDATE_PROFILE",
+        f"Updated profile settings ({body.name or 'Unnamed'}, {body.designation or 'No designation'} at {body.company_name or 'N/A'}).",
+        "SUCCESS",
     )
     return {"status": "success", "profile": profile_data}

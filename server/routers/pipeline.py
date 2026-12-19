@@ -8,7 +8,7 @@ and generating post-closure deal dossiers.
 from fastapi import APIRouter, Depends, HTTPException
 from middleware.firebase_auth import get_current_user
 from pydantic import BaseModel
-from services import pipeline_service
+from services import log_service, pipeline_service
 
 router = APIRouter(prefix="/api/pipeline", tags=["pipeline"])
 
@@ -63,11 +63,20 @@ async def confirm_incident_route(body: ConfirmIncidentRequest, user: dict = Depe
     with Client Directory.
     """
     uid = user.get("uid", "")
+    email_addr = user.get("email") or ""
     try:
         result = await pipeline_service.confirm_and_commit_incident(uid=uid, data=body.model_dump())
+        log_service.add_log(
+            uid,
+            email_addr,
+            "PIPELINE_UPDATE",
+            f"Updated deal '{body.company_name}' ({body.client_name}) — Stage: {body.deal_stage}, Value: ${body.deal_value or 0}.",
+            "SUCCESS",
+        )
         return {"status": "success", "data": result}
     except Exception as e:
         print(f"[PipelineRouter] Error confirming incident: {e}")
+        log_service.add_log(uid, email_addr, "PIPELINE_UPDATE", f"Failed to commit deal update for '{body.company_name}': {e}", "ERROR")
         raise HTTPException(status_code=500, detail=f"Failed to commit verified incident: {e}")
 
 
@@ -97,6 +106,8 @@ async def delete_directory_client_route(
     Delete a manually created or synced client profile from the Client Directory.
     """
     uid = user.get("uid", "")
+    email_addr = user.get("email") or ""
+    target_label = name or email or client_id or "unknown"
     deleted = pipeline_service.delete_directory_client(
         uid=uid,
         client_id=client_id,
@@ -105,7 +116,9 @@ async def delete_directory_client_route(
         company=company,
     )
     if not deleted:
+        log_service.add_log(uid, email_addr, "DELETE_DIRECTORY_CLIENT", f"Failed to delete directory client '{target_label}': Not found.", "ERROR")
         raise HTTPException(status_code=404, detail="Client not found in directory.")
+    log_service.add_log(uid, email_addr, "DELETE_DIRECTORY_CLIENT", f"Deleted client '{target_label}' from Client Directory.", "SUCCESS")
     return {"status": "deleted"}
 
 
@@ -117,14 +130,23 @@ async def log_incident_route(body: IncidentRequest, user: dict = Depends(get_cur
     and indexes into Pinecone vector memory.
     """
     uid = user.get("uid", "")
+    email_addr = user.get("email") or ""
     if not body.text or not body.text.strip():
         raise HTTPException(status_code=400, detail="Incident update text cannot be empty.")
     
     try:
         result = await pipeline_service.extract_and_merge_incident(uid=uid, text=body.text.strip())
+        log_service.add_log(
+            uid,
+            email_addr,
+            "PIPELINE_UPDATE",
+            f"Logged pipeline update for '{result.get('company_name')}' — Stage: {result.get('deal_stage')}.",
+            "SUCCESS",
+        )
         return {"status": "success", "data": result}
     except Exception as e:
         print(f"[PipelineRouter] Error logging incident: {e}")
+        log_service.add_log(uid, email_addr, "PIPELINE_UPDATE", f"Failed to process pipeline update: {e}", "ERROR")
         raise HTTPException(status_code=500, detail=f"Failed to process client incident: {e}")
 
 
@@ -150,14 +172,17 @@ async def query_pipeline_route(body: QueryRequest, user: dict = Depends(get_curr
     Combines verified MongoDB aggregation counts with Pinecone vector memory and LLM synthesis.
     """
     uid = user.get("uid", "")
+    email_addr = user.get("email") or ""
     if not body.query or not body.query.strip():
         raise HTTPException(status_code=400, detail="Query cannot be empty.")
 
     try:
         report = await pipeline_service.query_pipeline_and_generate_report(uid=uid, query=body.query.strip())
+        log_service.add_log(uid, email_addr, "PIPELINE_QUERY", f"Executed Pipeline AI query: '{body.query.strip()}'.", "SUCCESS")
         return report
     except Exception as e:
         print(f"[PipelineRouter] Error running pipeline query: {e}")
+        log_service.add_log(uid, email_addr, "PIPELINE_QUERY", f"Pipeline AI query failed: {e}", "ERROR")
         raise HTTPException(status_code=500, detail=f"Failed to generate sales report: {e}")
 
 
@@ -187,13 +212,16 @@ async def generate_client_dossier_route(client_id: str, user: dict = Depends(get
     synthesizing all discussions, timeline of events, agreements, and final terms.
     """
     uid = user.get("uid", "")
+    email_addr = user.get("email") or ""
     try:
         dossier = await pipeline_service.generate_client_closure_dossier(uid=uid, client_id_or_company=client_id)
+        log_service.add_log(uid, email_addr, "GENERATE_DOSSIER", f"Generated deal dossier for client '{client_id}'.", "SUCCESS")
         return dossier
     except ValueError as ve:
         raise HTTPException(status_code=404, detail=str(ve))
     except Exception as e:
         print(f"[PipelineRouter] Error generating deal dossier: {e}")
+        log_service.add_log(uid, email_addr, "GENERATE_DOSSIER", f"Failed to generate deal dossier for '{client_id}': {e}", "ERROR")
         raise HTTPException(status_code=500, detail=f"Failed to generate deal dossier: {e}")
 
 
@@ -203,7 +231,10 @@ async def delete_client_route(client_id: str, user: dict = Depends(get_current_u
     Permanently delete a client from the pipeline.
     """
     uid = user.get("uid", "")
+    email_addr = user.get("email") or ""
     success = pipeline_service.delete_pipeline_client(uid=uid, client_id=client_id)
     if not success:
+        log_service.add_log(uid, email_addr, "DELETE_PIPELINE_DEAL", f"Failed to delete pipeline deal {client_id}: Not found.", "ERROR")
         raise HTTPException(status_code=404, detail="Client not found or could not be deleted.")
+    log_service.add_log(uid, email_addr, "DELETE_PIPELINE_DEAL", f"Removed deal (ID: {client_id}) from pipeline and cleared directory stage.", "SUCCESS")
     return {"status": "deleted", "client_id": client_id}
