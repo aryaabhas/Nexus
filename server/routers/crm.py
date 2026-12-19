@@ -70,6 +70,20 @@ async def update_interaction(interaction_id: str, body: InteractionSchema, user:
     log_service.add_log(uid, email_addr, "EDIT_TOUCHPOINT", f"Updated CRM touchpoint details for '{body.client_email}' (Grievance: {body.has_grievance}).", "SUCCESS")
     return {"status": "success", "interaction": target_log}
 
+
+@router.delete("/interactions/{interaction_id}")
+async def delete_interaction(interaction_id: str, user: dict = Depends(get_current_user)):
+    uid = user.get("uid", "")
+    email_addr = user.get("email") or ""
+
+    res = crm_collection.delete_one({"id": interaction_id, "uid": uid})
+    if res.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Touchpoint not found")
+
+    from services import log_service
+    log_service.add_log(uid, email_addr, "DELETE_TOUCHPOINT", f"Deleted CRM touchpoint {interaction_id}.", "SUCCESS")
+    return {"status": "deleted", "id": interaction_id}
+
 @router.get("/analytics")
 async def get_analytics(user: dict = Depends(get_current_user)):
     uid = user.get("uid", "")

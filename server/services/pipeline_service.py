@@ -1005,9 +1005,61 @@ def delete_directory_client(
 
 
 def delete_pipeline_client(uid: str, client_id: str) -> bool:
-    """Permanently delete a client from the pipeline."""
+    """Permanently delete a client deal from the pipeline and clear its pipeline stage in Client Directory."""
     try:
+        doc = pipeline_collection.find_one({"_id": ObjectId(client_id), "uid": uid})
+        if not doc:
+            return False
+
         res = pipeline_collection.delete_one({"_id": ObjectId(client_id), "uid": uid})
-        return res.deleted_count > 0
+        if res.deleted_count <= 0:
+            return False
+
+        # Clear pipeline stage metadata from matching Client Directory records
+        try:
+            dir_or = []
+            comp = (doc.get("company_name") or "").strip()
+            cname = (doc.get("client_name") or "").strip()
+            cemail = (doc.get("client_email") or "").strip()
+
+            if cemail:
+                dir_or.append({"email": {"$regex": f"^{re.escape(cemail)}$", "$options": "i"}})
+            if comp and comp.lower() not in ("general client", "n/a"):
+                comp_rx = {"$regex": f"^{re.escape(comp)}$", "$options": "i"}
+                dir_or.append({"company": comp_rx})
+                dir_or.append({"company_name": comp_rx})
+            if cname and cname.lower() not in ("client", "general client"):
+                dir_or.append({"name": {"$regex": f"^{re.escape(cname)}$", "$options": "i"}})
+
+            for ac in (doc.get("associated_contacts") or []):
+                ac_email = (ac.get("email") or "").strip()
+                ac_name = (ac.get("name") or "").strip()
+                if ac_email:
+                    dir_or.append({"email": {"$regex": f"^{re.escape(ac_email)}$", "$options": "i"}})
+                if ac_name and comp and comp.lower() not in ("general client", "n/a"):
+                    dir_or.append({
+                        "name": {"$regex": f"^{re.escape(ac_name)}$", "$options": "i"},
+                        "company": {"$regex": f"^{re.escape(comp)}$", "$options": "i"}
+                    })
+
+            if dir_or:
+                stage_values = {"LEAD", "DISCOVERY", "PROPOSAL", "NEGOTIATION", "FINAL_CLOSURE", "CLOSED_WON", "CLOSED_LOST"}
+                matching_dirs = list(client_directory_collection.find({"uid": uid, "$or": dir_or}))
+                for d in matching_dirs:
+                    updates = {
+                        "pipeline_stage": None,
+                        "pipeline_value": None,
+                        "pipeline_deal_value": None,
+                        "pipeline_availability": None,
+                        "pipeline_last_incident": None,
+                        "availability": None,
+                    }
+                    if str(d.get("status") or "").upper() in stage_values:
+                        updates["status"] = "Active"
+                    client_directory_collection.update_one({"_id": d["_id"]}, {"$set": updates})
+        except Exception as de:
+            print(f"[PipelineService] Directory cleanup note on pipeline delete: {de}")
+
+        return True
     except Exception:
         return False

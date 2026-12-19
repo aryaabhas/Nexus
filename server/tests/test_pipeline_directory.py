@@ -289,3 +289,33 @@ def test_delete_directory_client_by_id_and_by_email():
     # Non-existent returns False
     assert pipeline_service.delete_directory_client("u1", client_id=str(res2.inserted_id), email="missing@manual.com") is False
     assert pipeline_service.get_client_directory_profiles("u1") == []
+
+
+def test_delete_pipeline_client_clears_directory_pipeline_stage():
+    pipe_res = pipeline_service.pipeline_collection.insert_one({
+        "uid": "u1",
+        "company_name": "Stripe",
+        "client_name": "Hugo",
+        "client_email": "",
+        "deal_stage": "DISCOVERY",
+        "associated_contacts": [{"name": "Hugo", "email": ""}]
+    })
+    pipeline_service.client_directory_collection.insert_one({
+        "uid": "u1",
+        "name": "Hugo",
+        "email": "",
+        "company": "Stripe",
+        "company_name": "Stripe",
+        "pipeline_stage": "DISCOVERY",
+        "pipeline_deal_value": 10000,
+        "status": "DISCOVERY",
+    })
+
+    assert pipeline_service.delete_pipeline_client("u1", str(pipe_res.inserted_id)) is True
+    assert pipeline_service.pipeline_collection.find_one({"uid": "u1"}) is None
+
+    dir_profiles = pipeline_service.get_client_directory_profiles("u1")
+    assert len(dir_profiles) == 1
+    assert dir_profiles[0]["pipeline_stage"] is None
+    assert dir_profiles[0]["pipeline_deal_value"] is None
+    assert dir_profiles[0]["status"] == "Active"

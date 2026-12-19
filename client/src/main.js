@@ -3953,26 +3953,15 @@ async function handleDeleteDirectoryClient(profile) {
   showToast(`Deleted "${label}" from Client Directory.`, 'success');
 }
 
+const PIPELINE_STAGE_NAMES = new Set(['LEAD', 'DISCOVERY', 'PROPOSAL', 'NEGOTIATION', 'FINAL_CLOSURE', 'CLOSED_WON', 'CLOSED_LOST']);
+
 function findPipelineMatchForProfile(profile) {
   if (!profile) return null;
   const pCompany = (profile.company || '').toLowerCase().trim();
   const pEmail = (profile.email || '').toLowerCase().trim();
   const pName = (profile.name || '').toLowerCase().trim();
 
-  // 1. Direct fields on profile if synced from directory
-  if (profile.pipeline_stage) {
-    return {
-      deal_stage: profile.pipeline_stage,
-      deal_value: profile.pipeline_deal_value,
-      availability: profile.pipeline_availability,
-      last_incident_summary: profile.pipeline_last_incident,
-      company_name: profile.company,
-      client_name: profile.name,
-      associated_contacts: profile.associated_contacts || [],
-    };
-  }
-
-  // 2. Cross-reference with pipelineBoardCache
+  // 1. Cross-reference with live pipelineBoardCache when loaded
   if (pipelineBoardCache && pipelineBoardCache.columns) {
     for (const stage of Object.keys(pipelineBoardCache.columns)) {
       for (const item of pipelineBoardCache.columns[stage]) {
@@ -3996,7 +3985,23 @@ function findPipelineMatchForProfile(profile) {
         }
       }
     }
+    // Board is loaded and no active deal exists for this client
+    return null;
   }
+
+  // 2. Fallback to direct fields on profile before pipelineBoardCache has loaded
+  if (profile.pipeline_stage) {
+    return {
+      deal_stage: profile.pipeline_stage,
+      deal_value: profile.pipeline_deal_value,
+      availability: profile.pipeline_availability,
+      last_incident_summary: profile.pipeline_last_incident,
+      company_name: profile.company,
+      client_name: profile.name,
+      associated_contacts: profile.associated_contacts || [],
+    };
+  }
+
   return null;
 }
 
@@ -4037,17 +4042,21 @@ function renderProfilesList() {
       card.style.borderLeft = '3px solid #f43f5e';
     }
     
+    // Compute pipeline intelligence badge
+    const pipeMatch = findPipelineMatchForProfile(profile);
+    const displayStatus = (!pipeMatch && PIPELINE_STAGE_NAMES.has(String(profile.status || '').toUpperCase()))
+      ? 'Active'
+      : (profile.status || 'Active');
+
     const tagHtml = hasGrievance 
       ? '<span class="tag-pill" style="background:rgba(244, 63, 94, 0.1); color:#f43f5e; border:1px solid rgba(244, 63, 94, 0.2); font-size:10px; padding:1px 6px; font-weight:700;">Grievance</span>'
-      : `<span class="tag-pill" style="background:rgba(129, 140, 248, 0.1); color:var(--accent-primary); border:1px solid rgba(129, 140, 248, 0.2); font-size:10px; padding:1px 6px;">${escHtml(profile.status)}</span>`;
+      : `<span class="tag-pill" style="background:rgba(129, 140, 248, 0.1); color:var(--accent-primary); border:1px solid rgba(129, 140, 248, 0.2); font-size:10px; padding:1px 6px;">${escHtml(displayStatus)}</span>`;
 
     // Compute metric badges for client card
     const clientEmailClean = (profile.email || '').toLowerCase().trim();
     const taskCount = localTasks.filter(t => (t.client_email && t.client_email.toLowerCase().trim() === clientEmailClean)).length;
     const taskBadgeHtml = taskCount > 0 ? `<span style="font-size:10px; background:rgba(99,102,241,0.15); color:#818cf8; padding:1px 6px; border-radius:10px; font-weight:600;">${taskCount} tasks</span>` : '';
 
-    // Compute pipeline intelligence badge
-    const pipeMatch = findPipelineMatchForProfile(profile);
     let pipeBadgeHtml = '';
     if (pipeMatch) {
       const pStage = pipeMatch.deal_stage || 'DISCOVERY';
@@ -4177,7 +4186,7 @@ function renderProfileDetail(profile) {
       <h3 style="font-size:13px; font-weight:700; text-transform:uppercase; color:var(--text-muted); margin:0 0 8px 0; border-bottom: 1px solid var(--border-subtle); padding-bottom:6px;">Current Status</h3>
       ${window.clientGrievanceEmails && window.clientGrievanceEmails.includes(profile.email.toLowerCase().trim())
         ? `<span class="tag-pill" style="background:rgba(244,63,94,0.1); color:#f43f5e; border:1px solid rgba(244,63,94,0.2); padding:4px 12px; border-radius:12px; font-size:12px; font-weight:600;">Grievance / Complaint Reported</span>`
-        : `<span class="tag-pill" style="background:rgba(16,185,129,0.1); color:#10b981; border:1px solid rgba(16,185,129,0.2); padding:4px 12px; border-radius:12px; font-size:12px; font-weight:600;">${escHtml(profile.status)}</span>`
+        : `<span class="tag-pill" style="background:rgba(16,185,129,0.1); color:#10b981; border:1px solid rgba(16,185,129,0.2); padding:4px 12px; border-radius:12px; font-size:12px; font-weight:600;">${escHtml((!pipeMatch && PIPELINE_STAGE_NAMES.has(String(profile.status || '').toUpperCase())) ? 'Active' : (profile.status || 'Active'))}</span>`
       }
     </div>
 
@@ -4648,6 +4657,7 @@ async function loadTouchpointLogs(clientEmail) {
           <span style="font-weight:700; font-size:12.5px; color:var(--text-primary);">${escHtml(log.date)}</span>
           <div style="display:flex; align-items:center; gap:8px;">
             <button class="btn btn-ghost btn-xs" style="padding: 2px 6px; font-size:11px; color:var(--accent-primary); border:1px solid rgba(129, 140, 248, 0.2);" onclick="editTouchpointById('${log.id}')">Edit</button>
+            <button class="btn btn-ghost btn-xs" style="padding: 2px 6px; font-size:11px; color:#ef4444; border:1px solid rgba(239, 68, 68, 0.25);" onclick="deleteTouchpointById('${log.id}')">Delete</button>
             ${log.has_grievance ? '<span style="font-size:10px; font-weight:700; background:rgba(244,63,94,0.1); color:#f43f5e; border:1px solid rgba(244,63,94,0.2); padding:1px 6px; border-radius:12px;">GRIEVANCE</span>' : '<span style="font-size:10px; font-weight:700; background:rgba(99,102,241,0.1); color:var(--accent-primary); padding:1px 6px; border-radius:12px;">Touchpoint</span>'}
           </div>
         </div>
@@ -4758,6 +4768,45 @@ if (crmIntSaveBtn) {
     }
   });
 }
+
+window.deleteTouchpointById = async (logId) => {
+  if (!logId) return;
+  if (!confirm('Delete this touchpoint log?')) return;
+
+  try {
+    idToken = await currentUser.getIdToken();
+    const res = await fetch(`/api/crm/interactions/${encodeURIComponent(logId)}`, {
+      method: 'DELETE',
+      headers: { 'Authorization': `Bearer ${idToken}` }
+    });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.detail || 'Failed to delete touchpoint');
+    }
+
+    showToast('Touchpoint deleted.', 'success');
+
+    const targetEmail = window.activeInspectedProfile?.email || '';
+    if (targetEmail) {
+      await loadTouchpointLogs(targetEmail);
+    }
+
+    const crmRes = await fetch('/api/crm/analytics', {
+      headers: { 'Authorization': `Bearer ${idToken}` }
+    });
+    if (crmRes.ok) {
+      const crmData = await crmRes.json();
+      window.clientGrievanceEmails = crmData.grievance_emails || [];
+      updateKanbanAnalytics(crmData.active_grievances || 0);
+      renderProfilesList();
+      if (window.activeInspectedProfile) {
+        renderProfileDetail(window.activeInspectedProfile);
+      }
+    }
+  } catch (err) {
+    showToast(err.message || 'Failed to delete touchpoint', 'error');
+  }
+};
 
 window.editTouchpointById = (logId) => {
   const log = (window.activeTouchpointLogs || []).find(l => l.id === logId);
@@ -5169,8 +5218,44 @@ async function loadPipelineBoard() {
             try {
               idToken = await currentUser.getIdToken();
               await deletePipelineClient(idToken, item.id);
+
+              // Clear pipeline metadata from matching Client Directory profiles (manual & imported)
+              const delComp = (item.company_name || '').toLowerCase().trim();
+              const delName = (item.client_name || '').toLowerCase().trim();
+              const delEmail = (item.client_email || '').toLowerCase().trim();
+              const acEmails = new Set((item.associated_contacts || []).map(c => (c.email || '').toLowerCase().trim()).filter(Boolean));
+              const acNames = new Set((item.associated_contacts || []).map(c => (c.name || '').toLowerCase().trim()).filter(Boolean));
+
+              crmProfilesCache.forEach(p => {
+                const pComp = (p.company || p.company_name || '').toLowerCase().trim();
+                const pName = (p.name || '').toLowerCase().trim();
+                const pEmail = (p.email || '').toLowerCase().trim();
+                const matched =
+                  (delEmail && pEmail && pEmail === delEmail) ||
+                  (delComp && delComp !== 'general client' && pComp && (pComp === delComp || pComp.includes(delComp) || delComp.includes(pComp))) ||
+                  (delName && pName && pName === delName) ||
+                  (pEmail && acEmails.has(pEmail)) ||
+                  (pName && acNames.has(pName));
+
+                if (matched) {
+                  delete p.pipeline_stage;
+                  delete p.pipeline_deal_value;
+                  delete p.pipeline_value;
+                  delete p.pipeline_availability;
+                  delete p.pipeline_last_incident;
+                  if (PIPELINE_STAGE_NAMES.has(String(p.status || '').toUpperCase())) {
+                    p.status = 'Active';
+                  }
+                }
+              });
+              localStorage.setItem('crm_imported_profiles', JSON.stringify(crmProfilesCache));
+
               showToast(`${item.company_name} removed from pipeline.`, 'success');
-              loadPipelineBoard();
+              await loadPipelineBoard();
+              renderProfilesList();
+              if (window.activeInspectedProfile) {
+                renderProfileDetail(window.activeInspectedProfile);
+              }
             } catch (delErr) {
               showToast(delErr.message || 'Delete failed', 'error');
             }
