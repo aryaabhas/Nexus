@@ -28,6 +28,7 @@ class ConfirmIncidentRequest(BaseModel):
     blockers: list = []
     next_action: dict = {}
     incident_summary: str | None = ""
+    summary: str | None = ""
     raw_text: str | None = ""
     sync_to_directory: bool = True
     associated_contacts: list = []

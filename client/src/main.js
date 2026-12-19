@@ -3587,9 +3587,23 @@ async function loadProfiles() {
             (pName && e.name && e.name.toLowerCase().trim() === pName && pComp && e.company && e.company.toLowerCase().trim() === pComp)
           );
           if (existing) {
-            Object.assign(existing, p);
+            const mergedEmail = p.email || existing.email || '';
+            const mergedPhone = p.phone || p.phone_number || existing.phone || '';
+            const mergedCompany = (p.company && p.company !== 'General Client') ? p.company : (existing.company || p.company || '');
+            Object.assign(existing, p, {
+              email: mergedEmail,
+              phone: mergedPhone,
+              company: mergedCompany,
+              company_name: mergedCompany,
+              pipeline_deal_value: p.pipeline_deal_value ?? p.pipeline_value ?? existing.pipeline_deal_value
+            });
           } else {
-            crmProfilesCache.push(p);
+            crmProfilesCache.push({
+              ...p,
+              phone: p.phone || p.phone_number || '',
+              company: p.company || p.company_name || '',
+              pipeline_deal_value: p.pipeline_deal_value ?? p.pipeline_value
+            });
           }
         });
         localStorage.setItem('crm_imported_profiles', JSON.stringify(crmProfilesCache));
@@ -3972,9 +3986,14 @@ function renderProfilesList() {
       `;
     }
 
+    const subtitleParts = [];
+    if (profile.email) subtitleParts.push(escHtml(profile.email));
+    if (profile.phone) subtitleParts.push(`Tel: ${escHtml(profile.phone)}`);
+    const subtitleHtml = subtitleParts.join(' · ') || 'No contact info';
+
     card.innerHTML = `
       <div class="profile-card-title">${escHtml(profile.name)}</div>
-      <div class="profile-card-subtitle">${escHtml(profile.email)}</div>
+      <div class="profile-card-subtitle">${subtitleHtml}</div>
       <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px; font-size:11px;">
         <span style="color:var(--text-muted);">${escHtml(profile.company || 'N/A')}</span>
         <div style="display:flex; gap:4px; align-items:center;">
@@ -4101,10 +4120,22 @@ function renderProfileDetail(profile) {
           </div>
         ` : ''}
 
-        ${pipeMatch.associated_contacts && pipeMatch.associated_contacts.length > 0 ? `
+        ${pipeMatch.associated_contacts && pipeMatch.associated_contacts.filter(c => {
+          const cName = (c.name || '').toLowerCase().trim();
+          const cEmail = (c.email || '').toLowerCase().trim();
+          const pName = (profile.name || '').toLowerCase().trim();
+          const pEmail = (profile.email || '').toLowerCase().trim();
+          return !((pEmail && cEmail && cEmail === pEmail) || (pName && cName && cName === pName));
+        }).length > 0 ? `
           <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 6px;">
             <strong style="color: var(--text-primary);">Associated Team:</strong>
-            ${pipeMatch.associated_contacts.map(c => `<span style="display:inline-block; margin-left: 6px; background: rgba(255,255,255,0.05); padding: 2px 7px; border-radius: 4px; border: 1px solid var(--border-subtle);">${escHtml(c.name)}${c.role ? ` (${escHtml(c.role)})` : ''}${c.phone ? ` Tel: ${escHtml(c.phone)}` : ''}</span>`).join('')}
+            ${pipeMatch.associated_contacts.filter(c => {
+              const cName = (c.name || '').toLowerCase().trim();
+              const cEmail = (c.email || '').toLowerCase().trim();
+              const pName = (profile.name || '').toLowerCase().trim();
+              const pEmail = (profile.email || '').toLowerCase().trim();
+              return !((pEmail && cEmail && cEmail === pEmail) || (pName && cName && cName === pName));
+            }).map(c => `<span style="display:inline-block; margin-left: 6px; background: rgba(255,255,255,0.05); padding: 2px 7px; border-radius: 4px; border: 1px solid var(--border-subtle);">${escHtml(c.name)}${c.role ? ` (${escHtml(c.role)})` : ''}${c.phone ? ` Tel: ${escHtml(c.phone)}` : ''}</span>`).join('')}
           </div>
         ` : ''}
       </div>
@@ -4134,7 +4165,8 @@ function renderProfileDetail(profile) {
   const crmComposeBtn = document.getElementById('crm-compose-btn');
   if (crmComposeBtn) {
     crmComposeBtn.addEventListener('click', () => {
-      openCompose(profile.email, '', '');
+      const targetEmail = profile.email || (pipeMatch && pipeMatch.client_email) || '';
+      openCompose(targetEmail, '', '');
     });
   }
 
@@ -4946,11 +4978,17 @@ async function loadPipelineBoard() {
           } else if (hasBlocker) {
             statusBadgeHtml = `<span style="background: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); padding: 2px 7px; border-radius: 4px; font-size: 10.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;">${escHtml(blockers[0].description || 'Blocker')}</span>`;
           } else {
-            statusBadgeHtml = `<span style="background: rgba(52, 211, 153, 0.1); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.25); padding: 2px 6px; border-radius: 4px; font-size: 10.5px; font-weight: 600;">Active Active</span>`;
+            statusBadgeHtml = `<span style="background: rgba(52, 211, 153, 0.1); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.25); padding: 2px 6px; border-radius: 4px; font-size: 10.5px; font-weight: 600;">Active</span>`;
           }
 
           const nextTask = item.next_action && item.next_action.task ? item.next_action.task : '';
-          const contacts = item.associated_contacts || [];
+          const contacts = (item.associated_contacts || []).filter(c => {
+            const cName = (c.name || '').toLowerCase().trim();
+            const cEmail = (c.email || '').toLowerCase().trim();
+            const pName = (item.client_name || '').toLowerCase().trim();
+            const pEmail = (item.client_email || '').toLowerCase().trim();
+            return !((pEmail && cEmail && cEmail === pEmail) || (pName && cName && cName === pName));
+          });
           
           let associatedContactsHtml = '';
           if (contacts.length > 0) {
@@ -5069,6 +5107,67 @@ async function handleLogIncident() {
     idToken = await currentUser.getIdToken();
     const res = await previewPipelineIncident(idToken, text);
     const preview = res.preview || {};
+
+    // Cross-reference local Client Directory cache (e.g. spreadsheet-imported contacts)
+    if (crmProfilesCache && crmProfilesCache.length > 0) {
+      const pEmail = (preview.client_email || '').toLowerCase().trim();
+      const pName = (preview.client_name || '').toLowerCase().trim();
+      const pComp = (preview.company_name || '').toLowerCase().trim();
+      const pPhone = (preview.client_phone || '').replace(/\s+/g, '');
+      const textLower = text.toLowerCase();
+
+      const dirMatch = crmProfilesCache.find(p => {
+        const dEmail = (p.email || '').toLowerCase().trim();
+        const dName = (p.name || '').toLowerCase().trim();
+        const dComp = (p.company || p.company_name || '').toLowerCase().trim();
+        const dPhone = (p.phone || p.phone_number || '').replace(/\s+/g, '');
+        if (pEmail && dEmail && dEmail === pEmail) return true;
+        if (pPhone && dPhone && dPhone === pPhone) return true;
+        if (pName && pName !== 'client' && pName !== 'general client' && dName && dName === pName) return true;
+        if (pComp && pComp !== 'general client' && dComp && dComp === pComp) return true;
+        if ((pComp === 'general client' || !pEmail || !pPhone) && (
+          (dEmail && textLower.includes(dEmail)) ||
+          (dName && dName.length > 2 && textLower.includes(dName)) ||
+          (dComp && dComp.length > 2 && textLower.includes(dComp))
+        )) return true;
+        return false;
+      });
+
+      if (dirMatch) {
+        const dComp = dirMatch.company || dirMatch.company_name || '';
+        const dEmail = dirMatch.email || '';
+        const dPhone = dirMatch.phone || dirMatch.phone_number || '';
+        if ((!preview.company_name || preview.company_name === 'General Client') && dComp) {
+          preview.company_name = dComp;
+        }
+        if ((!preview.client_name || preview.client_name === 'Client' || preview.client_name === 'General Client') && dirMatch.name) {
+          preview.client_name = dirMatch.name;
+        }
+        if (!preview.client_email && dEmail) {
+          preview.client_email = dEmail;
+        }
+        if (!preview.client_phone && dPhone) {
+          preview.client_phone = dPhone;
+        }
+        preview.associated_contacts = preview.associated_contacts || [];
+        const existingContact = preview.associated_contacts.find(c =>
+          (c.name && dirMatch.name && c.name.toLowerCase() === dirMatch.name.toLowerCase()) ||
+          (c.email && dEmail && c.email.toLowerCase() === dEmail.toLowerCase())
+        );
+        if (existingContact) {
+          if (!existingContact.email && dEmail) existingContact.email = dEmail;
+          if (!existingContact.phone && dPhone) existingContact.phone = dPhone;
+        } else {
+          preview.associated_contacts.unshift({
+            name: dirMatch.name || preview.client_name,
+            email: dEmail,
+            phone: dPhone,
+            role: dirMatch.role || 'Client Contact'
+          });
+        }
+      }
+    }
+
     activeIncidentPreview = preview;
 
     // Populate Modal Fields
@@ -5128,11 +5227,17 @@ async function handleLogIncident() {
       }
     }
 
-    // Render Associated Contacts Box
+    // Render Associated Contacts Box (excluding primary contact to avoid duplicate name/role)
     const contactsBox = document.getElementById('confirm-associated-contacts-box');
     const contactsList = document.getElementById('confirm-associated-contacts-list');
     if (contactsBox && contactsList) {
-      const contacts = preview.associated_contacts || [];
+      const pNameLower = (preview.client_name || '').toLowerCase().trim();
+      const pEmailLower = (preview.client_email || '').toLowerCase().trim();
+      const contacts = (preview.associated_contacts || []).filter(c => {
+        const cName = (c.name || '').toLowerCase().trim();
+        const cEmail = (c.email || '').toLowerCase().trim();
+        return !((pEmailLower && cEmail && cEmail === pEmailLower) || (pNameLower && cName && cName === pNameLower));
+      });
       if (contacts.length > 0) {
         contactsBox.style.display = 'block';
         contactsList.innerHTML = contacts.map(c => `
@@ -5219,37 +5324,68 @@ if (commitPipelineConfirmBtn) {
       if (payload.sync_to_directory) {
         const contactEmail = payload.client_email ? payload.client_email.toLowerCase().trim() : '';
         const contactName = payload.client_name.toLowerCase().trim();
+        const contactCompany = payload.company_name.toLowerCase().trim();
+        const contactPhone = payload.client_phone ? payload.client_phone.replace(/\s+/g, '') : '';
         
-        let existingProfile = crmProfilesCache.find(p => 
-          (contactEmail && p.email && p.email.toLowerCase().trim() === contactEmail) ||
-          (p.name && p.name.toLowerCase().trim() === contactName && p.company && p.company.toLowerCase().trim() === payload.company_name.toLowerCase().trim())
-        );
+        let existingProfile = crmProfilesCache.find(p => {
+          const pEmail = (p.email || '').toLowerCase().trim();
+          const pName = (p.name || '').toLowerCase().trim();
+          const pComp = (p.company || p.company_name || '').toLowerCase().trim();
+          const pPhone = (p.phone || p.phone_number || '').replace(/\s+/g, '');
+          if (contactEmail && pEmail && pEmail === contactEmail) return true;
+          if (contactPhone && pPhone && pPhone === contactPhone) return true;
+          if (pName === contactName && (
+            pComp === contactCompany ||
+            !pComp || pComp === 'n/a' || pComp === 'general client'
+          )) return true;
+          return false;
+        });
 
+        let targetProfile = existingProfile;
         if (existingProfile) {
-          existingProfile.company = payload.company_name;
+          if (payload.company_name) {
+            existingProfile.company = payload.company_name;
+            existingProfile.company_name = payload.company_name;
+          }
+          if (payload.client_email) existingProfile.email = payload.client_email;
           if (payload.client_phone) existingProfile.phone = payload.client_phone;
           existingProfile.pipeline_stage = payload.deal_stage;
           existingProfile.pipeline_deal_value = payload.deal_value;
+          existingProfile.pipeline_value = payload.deal_value;
           existingProfile.pipeline_availability = payload.availability;
           existingProfile.pipeline_last_incident = payload.summary;
+          existingProfile.status = payload.deal_stage || existingProfile.status || 'Active';
         } else {
-          crmProfilesCache.push({
+          targetProfile = {
             id: 'client_dir_' + Date.now(),
             name: payload.client_name,
             email: payload.client_email || '',
             phone: payload.client_phone || '',
             company: payload.company_name,
-            role: 'Client',
-            status: 'Active',
+            company_name: payload.company_name,
+            role: 'Client Contact',
+            status: payload.deal_stage || 'Active',
             pipeline_stage: payload.deal_stage,
             pipeline_deal_value: payload.deal_value,
+            pipeline_value: payload.deal_value,
             pipeline_availability: payload.availability,
             pipeline_last_incident: payload.summary,
             created_at: new Date().toISOString()
-          });
+          };
+          crmProfilesCache.push(targetProfile);
         }
         localStorage.setItem('crm_imported_profiles', JSON.stringify(crmProfilesCache));
+        const clearBtn = document.getElementById('crm-clear-import-btn');
+        if (clearBtn && crmProfilesCache.length > 0) clearBtn.style.display = 'block';
+        const dropzone = document.getElementById('crm-import-dropzone');
+        if (dropzone && crmProfilesCache.length > 0) dropzone.style.display = 'none';
         renderProfilesList();
+        if (window.activeInspectedProfile && (
+          window.activeInspectedProfile === existingProfile ||
+          (window.activeInspectedProfile.name && window.activeInspectedProfile.name.toLowerCase().trim() === contactName)
+        )) {
+          renderProfileDetail(targetProfile);
+        }
       }
 
       closePipelineConfirmModal();
@@ -5621,29 +5757,12 @@ let activeContactDossier = null;
 
 function openContactCardModal(contact) {
   if (!contactCardModal) return;
-  activeContactDossier = contact;
 
-  const name = contact.name || 'Client Contact';
-  const company = contact.company || 'Company';
-  const email = contact.email || '';
-  const phone = contact.phone || '';
-  const role = contact.role || 'Client Contact';
-
-  // Avatar initials
-  const avatarEl = document.getElementById('contact-modal-avatar');
-  if (avatarEl) {
-    const initials = name.split(' ').map(n => n[0]).filter(Boolean).slice(0, 2).join('').toUpperCase() || 'CC';
-    avatarEl.textContent = initials;
-  }
-
-  const nameEl = document.getElementById('contact-modal-name');
-  if (nameEl) nameEl.textContent = name;
-
-  const roleEl = document.getElementById('contact-modal-role');
-  if (roleEl) roleEl.textContent = role;
-
-  const compEl = document.getElementById('contact-modal-company');
-  if (compEl) compEl.textContent = company;
+  let name = contact.name || 'Client Contact';
+  let company = contact.company || 'Company';
+  let email = contact.email || '';
+  let phone = contact.phone || '';
+  let role = contact.role || 'Client Contact';
 
   // Find linked pipeline intelligence if available
   let pipeMatch = null;
@@ -5662,12 +5781,49 @@ function openContactCardModal(contact) {
   }
 
   // Find linked directory profile if available
+  const cleanEmailInit = email.toLowerCase().trim();
+  const cleanNameInit = name.toLowerCase().trim();
+  const cleanCompInit = company.toLowerCase().trim();
+  const dirMatch = crmProfilesCache.find(p => 
+    (cleanEmailInit && p.email && p.email.toLowerCase().trim() === cleanEmailInit) ||
+    (cleanNameInit && p.name && p.name.toLowerCase().trim() === cleanNameInit) ||
+    (cleanCompInit && cleanCompInit !== 'company' && p.company && p.company.toLowerCase().trim() === cleanCompInit)
+  );
+
+  // Backfill missing contact fields from Client Directory or Pipeline
+  if (!email) {
+    email = (dirMatch && dirMatch.email) || (pipeMatch && pipeMatch.client_email) || '';
+  }
+  if (!phone) {
+    phone = (dirMatch && (dirMatch.phone || dirMatch.phone_number)) || (pipeMatch && pipeMatch.client_phone) || '';
+  }
+  if ((!company || company === 'Company') && ((dirMatch && dirMatch.company) || (pipeMatch && pipeMatch.company_name))) {
+    company = (dirMatch && dirMatch.company) || (pipeMatch && pipeMatch.company_name) || company;
+  }
+  if ((!role || role === 'Client Contact') && dirMatch && (dirMatch.designation || dirMatch.role)) {
+    role = dirMatch.designation || dirMatch.role;
+  }
+
+  activeContactDossier = { ...contact, name, company, email, phone, role };
+
+  // Avatar initials
+  const avatarEl = document.getElementById('contact-modal-avatar');
+  if (avatarEl) {
+    const initials = name.split(' ').map(n => n[0]).filter(Boolean).slice(0, 2).join('').toUpperCase() || 'CC';
+    avatarEl.textContent = initials;
+  }
+
+  const nameEl = document.getElementById('contact-modal-name');
+  if (nameEl) nameEl.textContent = name;
+
+  const roleEl = document.getElementById('contact-modal-role');
+  if (roleEl) roleEl.textContent = role;
+
+  const compEl = document.getElementById('contact-modal-company');
+  if (compEl) compEl.textContent = company;
+
   const cleanEmail = email.toLowerCase().trim();
   const cleanName = name.toLowerCase().trim();
-  const dirMatch = crmProfilesCache.find(p => 
-    (cleanEmail && p.email && p.email.toLowerCase().trim() === cleanEmail) ||
-    (cleanName && p.name && p.name.toLowerCase().trim() === cleanName)
-  );
 
   const stage = (pipeMatch && pipeMatch.deal_stage) || (dirMatch && dirMatch.pipeline_stage) || 'DISCOVERY';
   const val = (pipeMatch && pipeMatch.deal_value) ? '$' + Number(pipeMatch.deal_value).toLocaleString() : (dirMatch && dirMatch.pipeline_deal_value ? '$' + Number(dirMatch.pipeline_deal_value).toLocaleString() : 'Not Set');

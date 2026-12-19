@@ -23,10 +23,15 @@ Today's date is: {current_calendar_str} (Year: {current_year}, Month: {current_m
 EXISTING KNOWN CLIENTS IN USER'S PIPELINE:
 {existing_clients_json}
 
+EXISTING KNOWN CONTACTS IN CLIENT DIRECTORY:
+{existing_directory_json}
+
 CRITICAL RULES:
 1. CLIENT & COMPANY IDENTIFICATION:
    - Identify the company and person the update refers to (e.g., 'Figma', 'Acme Corp', 'John', 'Sarah from Vertex').
-   - If this matches an existing client/company in the pipeline, map to their exact company_name and client_name.
+   - Check BOTH the existing pipeline clients AND the Client Directory contacts above.
+   - If the update mentions a person, company, email, or mobile/phone number that matches an entry in the pipeline or Client Directory, map to their exact company_name and client_name, and carry over any known client_email and client_phone from the directory/pipeline unless new ones are explicitly provided in the update.
+   - If new company_name, client_email, or client_phone (mobile number) are mentioned in the update, extract them accurately.
    - If it is a new client/company, extract the new company_name and client_name.
 
 2. STATEFUL DELTA PRESERVATION:
@@ -65,6 +70,7 @@ You must respond ONLY with a valid JSON object matching this schema:
   "company_name": "string",
   "client_name": "string",
   "client_email": "string or null",
+  "client_phone": "string or null",
   "deal_stage": "LEAD" | "DISCOVERY" | "PROPOSAL" | "NEGOTIATION" | "FINAL_CLOSURE" | "CLOSED_WON" | "CLOSED_LOST",
   "deal_value": number or null,
   "availability": {
@@ -157,10 +163,22 @@ async def preview_pipeline_incident(uid: str, text: str) -> dict:
     # 1. Fetch current pipeline for context (to resolve matches and preserve existing deal stages)
     existing_records = list(pipeline_collection.find(
         {"uid": uid},
-        {"_id": 0, "client_name": 1, "company_name": 1, "deal_stage": 1, "deal_value": 1, "availability": 1, "client_email": 1}
+        {"_id": 0, "client_name": 1, "company_name": 1, "deal_stage": 1, "deal_value": 1, "availability": 1, "client_email": 1, "client_phone": 1}
     ).limit(35))
 
     existing_context_str = json.dumps(existing_records, indent=2) if existing_records else "None (Pipeline is currently empty)."
+
+    # 1b. Fetch Client Directory contacts for context
+    directory_records = []
+    try:
+        directory_records = list(client_directory_collection.find(
+            {"uid": uid},
+            {"_id": 0, "name": 1, "email": 1, "phone": 1, "phone_number": 1, "company": 1, "company_name": 1, "role": 1, "pipeline_stage": 1}
+        ).limit(50))
+    except Exception as de:
+        print(f"[PipelineService] Directory context query note: {de}")
+
+    directory_context_str = json.dumps(directory_records, indent=2) if directory_records else "None (Client Directory is currently empty)."
 
     # 2. Query LLM with delta preservation & date anchor prompt
     client, model_name = get_llm_client_and_model()
@@ -171,6 +189,7 @@ async def preview_pipeline_incident(uid: str, text: str) -> dict:
         .replace("{current_month:02d}", f"{now.month:02d}")
         .replace("{current_day:02d}", f"{now.day:02d}")
         .replace("{existing_clients_json}", existing_context_str)
+        .replace("{existing_directory_json}", directory_context_str)
     )
 
     response = await client.chat.completions.create(
@@ -193,6 +212,7 @@ async def preview_pipeline_incident(uid: str, text: str) -> dict:
             "company_name": "General Client",
             "client_name": "Client",
             "client_email": None,
+            "client_phone": None,
             "deal_stage": "DISCOVERY",
             "deal_value": None,
             "availability": {"status": "AVAILABLE", "details": text[:80], "resume_date": None},
@@ -201,9 +221,10 @@ async def preview_pipeline_incident(uid: str, text: str) -> dict:
             "incident_summary": text[:120]
         }
 
-    company_name = extracted.get("company_name", "").strip() or "General Client"
-    client_name = extracted.get("client_name", "").strip() or company_name
-    client_email = extracted.get("client_email")
+    company_name = (extracted.get("company_name") or "").strip() or "General Client"
+    client_name = (extracted.get("client_name") or "").strip() or company_name
+    client_email = (extracted.get("client_email") or "").strip() or None
+    client_phone = (extracted.get("client_phone") or "").strip() or None
     deal_stage = extracted.get("deal_stage", "DISCOVERY").upper()
     deal_value = extracted.get("deal_value")
     availability = extracted.get("availability", {}) or {}
@@ -246,13 +267,17 @@ async def preview_pipeline_incident(uid: str, text: str) -> dict:
                 next_action["task"] = f"Scheduled follow-up / meeting on {parsed_date}"
 
     # Search existing pipeline account
-    existing_doc = pipeline_collection.find_one({
-        "uid": uid,
-        "$or": [
-            {"company_name": {"$regex": f"^{re.escape(company_name)}$", "$options": "i"}},
-            {"client_name": {"$regex": f"^{re.escape(client_name)}$", "$options": "i"}}
-        ]
-    })
+    pipeline_or = []
+    if company_name and company_name.lower() != "general client":
+        pipeline_or.append({"company_name": {"$regex": f"^{re.escape(company_name)}$", "$options": "i"}})
+    if client_name and client_name.lower() not in ("client", "general client"):
+        pipeline_or.append({"client_name": {"$regex": f"^{re.escape(client_name)}$", "$options": "i"}})
+    if client_email:
+        pipeline_or.append({"client_email": {"$regex": f"^{re.escape(client_email)}$", "$options": "i"}})
+    if client_phone:
+        pipeline_or.append({"client_phone": client_phone})
+
+    existing_doc = pipeline_collection.find_one({"uid": uid, "$or": pipeline_or}) if pipeline_or else None
 
     matched_existing = existing_doc is not None
     existing_account = None
@@ -273,60 +298,93 @@ async def preview_pipeline_incident(uid: str, text: str) -> dict:
             deal_value = existing_doc.get("deal_value")
         if not client_email:
             client_email = existing_doc.get("client_email")
+        if not client_phone:
+            client_phone = existing_doc.get("client_phone")
+        if company_name == "General Client" and existing_doc.get("company_name"):
+            company_name = existing_doc.get("company_name")
 
-    # Search Client Directory for associated contacts
+    # Search Client Directory for associated contacts (by company, name, email, or phone)
     associated_contacts = []
+    dir_or = []
+    if company_name and company_name.lower() != "general client":
+        dir_or.append({"company_name": {"$regex": f"^{re.escape(company_name)}$", "$options": "i"}})
+        dir_or.append({"company": {"$regex": f"^{re.escape(company_name)}$", "$options": "i"}})
+    if client_name and client_name.lower() not in ("client", "general client"):
+        dir_or.append({"name": {"$regex": f"^{re.escape(client_name)}$", "$options": "i"}})
+    if client_email:
+        dir_or.append({"email": {"$regex": f"^{re.escape(client_email)}$", "$options": "i"}})
+    if client_phone:
+        dir_or.append({"phone": client_phone})
+        dir_or.append({"phone_number": client_phone})
+
     try:
         dir_matches = list(client_directory_collection.find(
-            {"uid": uid, "$or": [
-                {"company_name": {"$regex": f"^{re.escape(company_name)}$", "$options": "i"}},
-                {"company": {"$regex": f"^{re.escape(company_name)}$", "$options": "i"}}
-            ]}
-        ).limit(10))
+            {"uid": uid, "$or": dir_or}
+        ).limit(10)) if dir_or else []
         for p in dir_matches:
+            p_company = p.get("company_name") or p.get("company") or ""
+            p_email = p.get("email") or ""
+            p_phone = p.get("phone") or p.get("phone_number") or ""
+            p_name = p.get("name") or client_name
+
             associated_contacts.append({
-                "name": p.get("name") or client_name,
-                "email": p.get("email") or "",
+                "name": p_name,
+                "email": p_email,
                 "role": p.get("role") or p.get("designation") or "Client Contact",
-                "phone": p.get("phone") or p.get("phone_number") or ""
+                "phone": p_phone
             })
-            if not client_email and p.get("email"):
-                client_email = p.get("email")
+
+            # Backfill missing details from Client Directory
+            if company_name == "General Client" and p_company:
+                company_name = p_company
+            if (not client_name or client_name.lower() in ("client", "general client", company_name.lower())) and p.get("name"):
+                client_name = p.get("name")
+            if not client_email and p_email:
+                client_email = p_email
+            if not client_phone and p_phone:
+                client_phone = p_phone
     except Exception as de:
         print(f"[PipelineService] Directory query note: {de}")
 
     # Fallback to profiles_collection
-    if not associated_contacts:
+    if not associated_contacts and dir_or:
         try:
             matched_profiles = list(profiles_collection.find(
-                {"uid": uid, "$or": [
-                    {"company_name": {"$regex": f"^{re.escape(company_name)}$", "$options": "i"}},
-                    {"company": {"$regex": f"^{re.escape(company_name)}$", "$options": "i"}}
-                ]}
+                {"uid": uid, "$or": dir_or}
             ).limit(10))
             for p in matched_profiles:
+                p_company = p.get("company_name") or p.get("company") or ""
+                p_email = p.get("email") or ""
+                p_phone = p.get("phone_number") or p.get("phone") or ""
                 associated_contacts.append({
                     "name": p.get("name") or client_name,
-                    "email": p.get("email") or "",
+                    "email": p_email,
                     "role": p.get("designation") or p.get("role") or "Associated Contact",
-                    "phone": p.get("phone_number") or ""
+                    "phone": p_phone
                 })
+                if company_name == "General Client" and p_company:
+                    company_name = p_company
+                if not client_email and p_email:
+                    client_email = p_email
+                if not client_phone and p_phone:
+                    client_phone = p_phone
         except Exception:
             pass
 
     # Ensure current client contact is listed
-    if not any(c.get("name") == client_name for c in associated_contacts) and client_name:
+    if not any(c.get("name", "").lower() == client_name.lower() for c in associated_contacts) and client_name:
         associated_contacts.append({
             "name": client_name,
             "email": client_email or "",
             "role": "Primary Contact",
-            "phone": ""
+            "phone": client_phone or ""
         })
 
     return {
         "company_name": company_name,
         "client_name": client_name,
         "client_email": client_email or "",
+        "client_phone": client_phone or "",
         "deal_stage": deal_stage,
         "deal_value": deal_value,
         "availability": availability,
@@ -335,6 +393,7 @@ async def preview_pipeline_incident(uid: str, text: str) -> dict:
         "summary": summary,
         "raw_text": text,
         "matched_existing": matched_existing,
+        "is_existing_account": matched_existing,
         "existing_account": existing_account,
         "associated_contacts": associated_contacts
     }
@@ -348,10 +407,10 @@ async def confirm_and_commit_incident(uid: str, data: dict) -> dict:
     now = datetime.now(timezone.utc)
     now_iso = now.isoformat()
 
-    company_name = data.get("company_name", "").strip() or "General Client"
-    client_name = data.get("client_name", "").strip() or company_name
-    client_email = data.get("client_email") or ""
-    client_phone = data.get("client_phone") or ""
+    company_name = (data.get("company_name") or "").strip() or "General Client"
+    client_name = (data.get("client_name") or "").strip() or company_name
+    client_email = (data.get("client_email") or "").strip()
+    client_phone = (data.get("client_phone") or "").strip()
     deal_stage = (data.get("deal_stage") or "DISCOVERY").upper()
     deal_value = data.get("deal_value")
     if deal_value is not None:
@@ -369,27 +428,48 @@ async def confirm_and_commit_incident(uid: str, data: dict) -> dict:
     incoming_contacts = data.get("associated_contacts") or []
 
     # 1. Match existing pipeline account
-    existing_doc = pipeline_collection.find_one({
-        "uid": uid,
-        "$or": [
-            {"company_name": {"$regex": f"^{re.escape(company_name)}$", "$options": "i"}},
-            {"client_name": {"$regex": f"^{re.escape(client_name)}$", "$options": "i"}}
-        ]
-    })
+    pipeline_or = []
+    if company_name and company_name.lower() != "general client":
+        pipeline_or.append({"company_name": {"$regex": f"^{re.escape(company_name)}$", "$options": "i"}})
+    if client_name and client_name.lower() not in ("client", "general client"):
+        pipeline_or.append({"client_name": {"$regex": f"^{re.escape(client_name)}$", "$options": "i"}})
+    if client_email:
+        pipeline_or.append({"client_email": {"$regex": f"^{re.escape(client_email)}$", "$options": "i"}})
+    if client_phone:
+        pipeline_or.append({"client_phone": client_phone})
+
+    existing_doc = pipeline_collection.find_one({"uid": uid, "$or": pipeline_or}) if pipeline_or else None
+
+    final_em = client_email or (existing_doc.get("client_email") if existing_doc else "") or ""
+    final_phone = client_phone or (existing_doc.get("client_phone") if existing_doc else "") or ""
 
     # Prepare merged contacts
     existing_contacts = existing_doc.get("associated_contacts", []) if existing_doc else []
-    contacts_map = {c.get("email") or c.get("name"): c for c in existing_contacts}
+    contacts_map = {(c.get("email") or c.get("name") or "").lower(): c for c in existing_contacts if (c.get("email") or c.get("name"))}
     for ic in incoming_contacts:
-        key = ic.get("email") or ic.get("name")
+        key = (ic.get("email") or ic.get("name") or "").lower()
         if key:
-            contacts_map[key] = ic
+            prev = contacts_map.get(key, {})
+            contacts_map[key] = {
+                "name": ic.get("name") or prev.get("name") or client_name,
+                "email": ic.get("email") or prev.get("email") or "",
+                "role": ic.get("role") or prev.get("role") or "Client Contact",
+                "phone": ic.get("phone") or prev.get("phone") or ""
+            }
+    if client_name:
+        primary_key = (final_em or client_name).lower()
+        prev_primary = contacts_map.get(primary_key, {})
+        contacts_map[primary_key] = {
+            "name": client_name,
+            "email": final_em or prev_primary.get("email") or "",
+            "role": prev_primary.get("role") or "Primary Contact",
+            "phone": final_phone or prev_primary.get("phone") or ""
+        }
     final_contacts = list(contacts_map.values()) if contacts_map else incoming_contacts
 
     if existing_doc:
         final_stage = deal_stage or existing_doc.get("deal_stage", "DISCOVERY")
         final_val = deal_value if deal_value is not None else existing_doc.get("deal_value")
-        final_em = client_email or existing_doc.get("client_email")
 
         pipeline_collection.update_one(
             {"_id": existing_doc["_id"]},
@@ -399,6 +479,7 @@ async def confirm_and_commit_incident(uid: str, data: dict) -> dict:
                 "deal_stage": final_stage,
                 "deal_value": final_val,
                 "client_email": final_em,
+                "client_phone": final_phone,
                 "associated_contacts": final_contacts,
                 "availability": availability,
                 "blockers": blockers if blockers else existing_doc.get("blockers", []),
@@ -414,7 +495,8 @@ async def confirm_and_commit_incident(uid: str, data: dict) -> dict:
             "uid": uid,
             "company_name": company_name,
             "client_name": client_name,
-            "client_email": client_email,
+            "client_email": final_em,
+            "client_phone": final_phone,
             "associated_contacts": final_contacts,
             "deal_stage": deal_stage,
             "deal_value": deal_value or 0,
@@ -435,7 +517,8 @@ async def confirm_and_commit_incident(uid: str, data: dict) -> dict:
         "client_id": client_id_str,
         "company_name": company_name,
         "client_name": client_name,
-        "client_email": client_email,
+        "client_email": final_em,
+        "client_phone": final_phone,
         "raw_text": raw_text,
         "summary": summary,
         "extracted_state": data,
@@ -447,37 +530,58 @@ async def confirm_and_commit_incident(uid: str, data: dict) -> dict:
     synced_directory_profile = None
     if sync_to_directory:
         try:
+            dir_or = []
+            if final_em:
+                dir_or.append({"email": {"$regex": f"^{re.escape(final_em)}$", "$options": "i"}})
+            if client_name and company_name:
+                dir_or.append({
+                    "name": {"$regex": f"^{re.escape(client_name)}$", "$options": "i"},
+                    "company": {"$regex": f"^{re.escape(company_name)}$", "$options": "i"}
+                })
+                dir_or.append({
+                    "name": {"$regex": f"^{re.escape(client_name)}$", "$options": "i"},
+                    "company_name": {"$regex": f"^{re.escape(company_name)}$", "$options": "i"}
+                })
+            if client_name and company_name.lower() not in ("general client", "n/a", ""):
+                dir_or.append({
+                    "name": {"$regex": f"^{re.escape(client_name)}$", "$options": "i"},
+                    "company": {"$in": ["", "N/A", "General Client", None]}
+                })
+
+            existing_dir = client_directory_collection.find_one({"uid": uid, "$or": dir_or}) if dir_or else None
+
+            resolved_email = (final_em.lower().strip() if final_em else "") or (existing_dir.get("email") if existing_dir else "") or ""
+            resolved_phone = final_phone or (existing_dir.get("phone") if existing_dir else "") or (existing_dir.get("phone_number") if existing_dir else "") or ""
+
             profile_payload = {
                 "uid": uid,
                 "name": client_name,
-                "email": client_email.lower().strip() if client_email else "",
-                "phone": client_phone,
+                "email": resolved_email,
+                "phone": resolved_phone,
                 "company": company_name,
                 "company_name": company_name,
-                "role": "Client Contact",
+                "role": (existing_dir.get("role") if existing_dir else None) or "Client Contact",
                 "pipeline_stage": deal_stage,
                 "pipeline_value": deal_value,
+                "pipeline_deal_value": deal_value,
+                "pipeline_availability": availability,
+                "pipeline_last_incident": summary,
                 "availability": availability,
                 "status": deal_stage or "Lead",
                 "last_interaction": raw_text,
                 "updated_at": now_iso
             }
-            # Search query for upserting
-            query_cond = {"uid": uid}
-            if client_email:
-                query_cond["$or"] = [
-                    {"email": client_email.lower().strip()},
-                    {"name": client_name, "company": company_name}
-                ]
-            else:
-                query_cond["name"] = client_name
-                query_cond["company"] = company_name
 
-            client_directory_collection.update_one(
-                query_cond,
-                {"$set": profile_payload, "$setOnInsert": {"created_at": now_iso}},
-                upsert=True
-            )
+            if existing_dir:
+                client_directory_collection.update_one(
+                    {"_id": existing_dir["_id"]},
+                    {"$set": profile_payload}
+                )
+            else:
+                profile_payload["created_at"] = now_iso
+                client_directory_collection.insert_one(profile_payload)
+                profile_payload.pop("_id", None)
+
             synced_directory_profile = profile_payload
         except Exception as pe:
             print(f"[PipelineService] Directory sync error: {pe}")
@@ -503,7 +607,8 @@ async def confirm_and_commit_incident(uid: str, data: dict) -> dict:
         "client_id": client_id_str,
         "company_name": company_name,
         "client_name": client_name,
-        "client_email": client_email,
+        "client_email": final_em,
+        "client_phone": final_phone,
         "associated_contacts": final_contacts,
         "deal_stage": deal_stage,
         "deal_value": deal_value,
