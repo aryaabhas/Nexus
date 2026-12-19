@@ -266,3 +266,26 @@ async def test_confirm_preserves_existing_directory_email_and_phone_on_partial_u
     assert dir_profiles[0]["email"] == "john@acme.com"
     assert dir_profiles[0]["phone"] == "+91-9876543210"
     assert dir_profiles[0]["pipeline_stage"] == "FINAL_CLOSURE"
+
+
+def test_delete_directory_client_by_id_and_by_email():
+    res1 = pipeline_service.client_directory_collection.insert_one({
+        "uid": "u1",
+        "name": "Manual Client One",
+        "email": "one@manual.com",
+        "company": "ManualCo",
+    })
+    res2 = pipeline_service.client_directory_collection.insert_one({
+        "uid": "u1",
+        "name": "Manual Client Two",
+        "email": "two@manual.com",
+        "company": "ManualCo2",
+    })
+
+    # Delete by ObjectId string
+    assert pipeline_service.delete_directory_client("u1", client_id=str(res1.inserted_id)) is True
+    # Delete by email (case-insensitive)
+    assert pipeline_service.delete_directory_client("u1", email="TWO@MANUAL.COM") is True
+    # Non-existent returns False
+    assert pipeline_service.delete_directory_client("u1", client_id=str(res2.inserted_id), email="missing@manual.com") is False
+    assert pipeline_service.get_client_directory_profiles("u1") == []

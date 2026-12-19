@@ -85,6 +85,30 @@ async def get_pipeline_directory_route(user: dict = Depends(get_current_user)):
         raise HTTPException(status_code=500, detail=f"Failed to fetch directory profiles: {e}")
 
 
+@router.delete("/directory/client")
+async def delete_directory_client_route(
+    client_id: str | None = None,
+    email: str | None = None,
+    name: str | None = None,
+    company: str | None = None,
+    user: dict = Depends(get_current_user),
+):
+    """
+    Delete a manually created or synced client profile from the Client Directory.
+    """
+    uid = user.get("uid", "")
+    deleted = pipeline_service.delete_directory_client(
+        uid=uid,
+        client_id=client_id,
+        email=email,
+        name=name,
+        company=company,
+    )
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Client not found in directory.")
+    return {"status": "deleted"}
+
+
 @router.post("/incident")
 async def log_incident_route(body: IncidentRequest, user: dict = Depends(get_current_user)):
     """

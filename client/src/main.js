@@ -34,6 +34,7 @@ import {
   previewPipelineIncident,
   confirmPipelineIncident,
   getPipelineDirectory,
+  deleteDirectoryClient,
 } from './api.js';
 import './style.css';
 import { initCommandBar } from './modules/command_bar.js';
@@ -3873,6 +3874,85 @@ window.deleteCrmHistorySheet = (event, id) => {
   showToast('Spreadsheet records deleted from client directory.', 'success');
 };
 
+function isManualDirectoryProfile(profile) {
+  if (!profile) return false;
+  try {
+    const history = JSON.parse(localStorage.getItem('crm_sheets_history') || '[]');
+    const sheetProfileIds = new Set();
+    history.forEach(item => {
+      (item.profileIds || []).forEach(id => sheetProfileIds.add(id));
+    });
+    if (profile.id && sheetProfileIds.has(profile.id)) {
+      return false;
+    }
+  } catch (e) {
+    // ignore parse errors
+  }
+  return true;
+}
+
+async function handleDeleteDirectoryClient(profile) {
+  if (!profile) return;
+  const label = profile.name || profile.email || 'this client';
+  if (!confirm(`Delete "${label}" from the Client Directory?`)) return;
+
+  if (currentUser) {
+    try {
+      idToken = await currentUser.getIdToken();
+      await deleteDirectoryClient(idToken, {
+        id: profile.id,
+        email: profile.email,
+        name: profile.name,
+        company: profile.company || profile.company_name,
+      });
+    } catch (err) {
+      // Ignore 404 if the profile only existed locally
+      if (!String(err.message || '').includes('not found')) {
+        showToast(err.message || 'Failed to delete client from directory.', 'error');
+        return;
+      }
+    }
+  }
+
+  const pId = profile.id;
+  const pEmail = (profile.email || '').toLowerCase().trim();
+  const pName = (profile.name || '').toLowerCase().trim();
+  const pComp = (profile.company || profile.company_name || '').toLowerCase().trim();
+
+  crmProfilesCache = crmProfilesCache.filter(p => {
+    if (pId && p.id && p.id === pId) return false;
+    const e = (p.email || '').toLowerCase().trim();
+    const n = (p.name || '').toLowerCase().trim();
+    const c = (p.company || p.company_name || '').toLowerCase().trim();
+    if (pEmail && e && e === pEmail) return false;
+    if (pName && n === pName && pComp && c === pComp) return false;
+    return p !== profile;
+  });
+
+  localStorage.setItem('crm_imported_profiles', JSON.stringify(crmProfilesCache));
+
+  if (crmProfilesCache.length === 0) {
+    const clearBtn = document.getElementById('crm-clear-import-btn');
+    if (clearBtn) clearBtn.style.display = 'none';
+    const dropzone = document.getElementById('crm-import-dropzone');
+    if (dropzone) dropzone.style.display = 'block';
+  }
+
+  if (window.activeInspectedProfile === profile || (pId && window.activeInspectedProfile?.id === pId)) {
+    window.activeInspectedProfile = null;
+    if (profileDetailCard) {
+      profileDetailCard.innerHTML = `
+        <div class="empty-state">
+          <p>Select a client from the directory sidebar to view full profiles.</p>
+        </div>
+      `;
+    }
+  }
+
+  renderProfilesList();
+  showToast(`Deleted "${label}" from Client Directory.`, 'success');
+}
+
 function findPipelineMatchForProfile(profile) {
   if (!profile) return null;
   const pCompany = (profile.company || '').toLowerCase().trim();
@@ -3991,8 +4071,16 @@ function renderProfilesList() {
     if (profile.phone) subtitleParts.push(`Tel: ${escHtml(profile.phone)}`);
     const subtitleHtml = subtitleParts.join(' · ') || 'No contact info';
 
+    const isManual = isManualDirectoryProfile(profile);
+    const deleteCardBtnHtml = isManual
+      ? `<button class="btn-delete-directory-client" title="Delete manually created client" style="background:transparent; border:none; color:var(--text-muted); cursor:pointer; font-size:15px; line-height:1; padding:0 4px; flex-shrink:0;" onmouseover="this.style.color='#ef4444'" onmouseout="this.style.color='var(--text-muted)'">&times;</button>`
+      : '';
+
     card.innerHTML = `
-      <div class="profile-card-title">${escHtml(profile.name)}</div>
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px;">
+        <div class="profile-card-title" style="flex:1; min-width:0;">${escHtml(profile.name)}</div>
+        ${deleteCardBtnHtml}
+      </div>
       <div class="profile-card-subtitle">${subtitleHtml}</div>
       <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px; font-size:11px;">
         <span style="color:var(--text-muted);">${escHtml(profile.company || 'N/A')}</span>
@@ -4003,6 +4091,14 @@ function renderProfilesList() {
       </div>
       ${pipeBadgeHtml}
     `;
+
+    const deleteCardBtn = card.querySelector('.btn-delete-directory-client');
+    if (deleteCardBtn) {
+      deleteCardBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        handleDeleteDirectoryClient(profile);
+      });
+    }
     
     card.addEventListener('click', () => {
       document.querySelectorAll('.profile-card').forEach(c => c.classList.remove('active'));
@@ -4053,6 +4149,7 @@ function renderProfileDetail(profile) {
       </div>
       <div style="display:flex; gap:10px;">
         <button class="btn btn-secondary btn-sm" id="crm-compose-btn">Quick Compose</button>
+        ${isManualDirectoryProfile(profile) ? `<button class="btn btn-ghost btn-sm" id="crm-delete-client-btn" style="color:#ef4444; border:1px solid rgba(239,68,68,0.3);">Delete Client</button>` : ''}
       </div>
     </div>
     
@@ -4167,6 +4264,14 @@ function renderProfileDetail(profile) {
     crmComposeBtn.addEventListener('click', () => {
       const targetEmail = profile.email || (pipeMatch && pipeMatch.client_email) || '';
       openCompose(targetEmail, '', '');
+    });
+  }
+
+  // Wire Delete Manual Client Button
+  const crmDeleteClientBtn = document.getElementById('crm-delete-client-btn');
+  if (crmDeleteClientBtn) {
+    crmDeleteClientBtn.addEventListener('click', () => {
+      handleDeleteDirectoryClient(profile);
     });
   }
 

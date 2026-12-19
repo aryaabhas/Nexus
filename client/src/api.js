@@ -307,3 +307,16 @@ export async function getPipelineDirectory(idToken) {
     headers: { Authorization: `Bearer ${idToken}` },
   });
 }
+
+/** Delete a manually created or synced client from directory */
+export async function deleteDirectoryClient(idToken, { id, email, name, company } = {}) {
+  const params = new URLSearchParams();
+  if (id) params.set('client_id', id);
+  if (email) params.set('email', email);
+  if (name) params.set('name', name);
+  if (company) params.set('company', company);
+  return apiFetch(`/pipeline/directory/client?${params.toString()}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${idToken}` },
+  });
+}

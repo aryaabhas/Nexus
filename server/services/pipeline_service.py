@@ -956,11 +956,52 @@ async def query_pipeline_and_generate_report(uid: str, query: str) -> dict:
 def get_client_directory_profiles(uid: str) -> list:
     """Returns all client profiles stored in MongoDB client_directory_collection."""
     try:
-        profiles = list(client_directory_collection.find({"uid": uid}, {"_id": 0}).sort("updated_at", -1))
+        profiles = []
+        for doc in client_directory_collection.find({"uid": uid}).sort("updated_at", -1):
+            item = dict(doc)
+            if "_id" in item:
+                item["id"] = str(item.pop("_id"))
+            profiles.append(item)
         return profiles
     except Exception as e:
         print(f"[PipelineService] Directory query error: {e}")
         return []
+
+
+def delete_directory_client(
+    uid: str,
+    client_id: str | None = None,
+    email: str | None = None,
+    name: str | None = None,
+    company: str | None = None,
+) -> bool:
+    """Delete a manually created or synced client profile from MongoDB client_directory_collection."""
+    try:
+        if client_id and ObjectId.is_valid(client_id):
+            res = client_directory_collection.delete_one({"_id": ObjectId(client_id), "uid": uid})
+            if res.deleted_count > 0:
+                return True
+
+        or_clauses = []
+        if email and email.strip():
+            or_clauses.append({"email": {"$regex": f"^{re.escape(email.strip())}$", "$options": "i"}})
+        if name and name.strip():
+            name_regex = {"$regex": f"^{re.escape(name.strip())}$", "$options": "i"}
+            if company and company.strip():
+                comp_regex = {"$regex": f"^{re.escape(company.strip())}$", "$options": "i"}
+                or_clauses.append({"name": name_regex, "company": comp_regex})
+                or_clauses.append({"name": name_regex, "company_name": comp_regex})
+            else:
+                or_clauses.append({"name": name_regex})
+
+        if not or_clauses:
+            return False
+
+        res = client_directory_collection.delete_one({"uid": uid, "$or": or_clauses})
+        return res.deleted_count > 0
+    except Exception as e:
+        print(f"[PipelineService] Directory delete error: {e}")
+        return False
 
 
 def delete_pipeline_client(uid: str, client_id: str) -> bool:
