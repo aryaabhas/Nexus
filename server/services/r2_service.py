@@ -101,7 +101,8 @@ def record_document_metadata(
     subject: str = "",
     size_bytes: int = 0,
     content_type: str = "application/octet-stream",
-    message_id: str = ""
+    message_id: str = "",
+    content_hash: str = ""
 ) -> None:
     """
     Record or update document metadata ledger in MongoDB for fast multi-tenant querying.
@@ -109,21 +110,24 @@ def record_document_metadata(
     try:
         from db import r2_docs_collection
         now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        set_fields = {
+            "uid": uid,
+            "key": key,
+            "filename": filename,
+            "direction": direction.lower(),
+            "associated_email": (associated_email or "").strip().lower(),
+            "subject": subject or "No Subject",
+            "size_bytes": size_bytes,
+            "content_type": content_type,
+            "message_id": message_id,
+            "updated_at": now_iso
+        }
+        if content_hash:
+            set_fields["content_hash"] = content_hash
         r2_docs_collection.update_one(
             {"uid": uid, "key": key},
             {
-                "$set": {
-                    "uid": uid,
-                    "key": key,
-                    "filename": filename,
-                    "direction": direction.lower(),
-                    "associated_email": (associated_email or "").strip().lower(),
-                    "subject": subject or "No Subject",
-                    "size_bytes": size_bytes,
-                    "content_type": content_type,
-                    "message_id": message_id,
-                    "updated_at": now_iso
-                },
+                "$set": set_fields,
                 "$setOnInsert": {
                     "created_at": now_iso
                 }

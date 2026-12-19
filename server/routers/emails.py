@@ -5,6 +5,7 @@ All routes are protected by Firebase ID token auth.
 
 import asyncio
 import base64
+import hashlib
 import json
 import mimetypes
 import os
@@ -637,14 +638,21 @@ async def _archive_parsed_attachments(
     """
     synced_count = 0
     existing_keys: set[str] = set()
+    existing_hashes: set[str] = set()
+    existing_name_sizes: set[tuple[str, int]] = set()
     if skip_existing:
         try:
             from db import r2_docs_collection
-            existing_keys = {
-                doc.get("key")
-                for doc in r2_docs_collection.find({"uid": uid, "direction": "incoming"}, {"_id": 0, "key": 1})
-                if doc.get("key")
-            }
+            for doc in r2_docs_collection.find(
+                {"uid": uid, "direction": "incoming"},
+                {"_id": 0, "key": 1, "filename": 1, "size_bytes": 1, "content_hash": 1},
+            ):
+                if doc.get("key"):
+                    existing_keys.add(doc["key"])
+                if doc.get("content_hash"):
+                    existing_hashes.add(doc["content_hash"])
+                if doc.get("filename") and doc.get("size_bytes"):
+                    existing_name_sizes.add((os.path.basename(doc["filename"]).lower(), int(doc["size_bytes"])))
         except Exception:
             pass
 
@@ -660,13 +668,16 @@ async def _archive_parsed_attachments(
             for att in attachments:
                 att_id = att.get("attachmentId")
                 att_name = att.get("filename")
-                att_size = att.get("size", 0)
+                att_size = int(att.get("size") or 0)
                 if not att_id or not att_name:
                     continue
 
                 safe_name = os.path.basename(att_name)
                 expected_key = f"users/{uid}/incoming/{msg_id}_{safe_name}"
-                if skip_existing and expected_key in existing_keys:
+                if skip_existing and (
+                    expected_key in existing_keys
+                    or (att_size > 0 and (safe_name.lower(), att_size) in existing_name_sizes)
+                ):
                     continue
 
                 mime_type = (att.get("mimeType") or "").strip()
@@ -682,6 +693,15 @@ async def _archive_parsed_attachments(
                     if resp.status_code == 200:
                         raw_b64 = resp.json().get("data", "")
                         f_bytes = base64.urlsafe_b64decode(raw_b64)
+                        file_hash = hashlib.sha256(f_bytes).hexdigest()
+                        actual_size = len(f_bytes) or att_size
+
+                        if skip_existing and (
+                            file_hash in existing_hashes
+                            or (actual_size > 0 and (safe_name.lower(), actual_size) in existing_name_sizes)
+                        ):
+                            continue
+
                         r2_key = r2_service.upload_file_bytes(
                             uid=uid,
                             filename=f"{msg_id}_{safe_name}",
@@ -696,11 +716,15 @@ async def _archive_parsed_attachments(
                             direction="incoming",
                             associated_email=sender,
                             subject=subject,
-                            size_bytes=len(f_bytes) or att_size,
+                            size_bytes=actual_size,
                             content_type=mime_type,
                             message_id=msg_id,
+                            content_hash=file_hash,
                         )
                         existing_keys.add(r2_key)
+                        existing_hashes.add(file_hash)
+                        if actual_size > 0:
+                            existing_name_sizes.add((safe_name.lower(), actual_size))
                         synced_count += 1
                 except Exception as e_att:
                     print(f"[R2SyncError] Error archiving attachment '{att_name}' on {msg_id}: {e_att}")
