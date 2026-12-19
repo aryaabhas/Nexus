@@ -130,24 +130,33 @@ def _clean_text(text: str, max_chars: int = 3000) -> str:
 
 
 def _extract_attachments(parts: list) -> list:
+    import mimetypes
     attachments = []
     if not parts:
         return attachments
     for part in parts:
-        filename = part.get("filename", "")
+        filename = (part.get("filename") or "").strip()
         body = part.get("body", {})
         attachment_id = body.get("attachmentId", "")
-        mime_type = part.get("mimeType", "")
+        mime_type = (part.get("mimeType") or "").strip()
         size = body.get("size", 0)
-        
+
+        # Fallback: some mailers send application/pdf with attachmentId but empty filename
+        if not filename and attachment_id and mime_type.lower() == "application/pdf":
+            filename = f"document_{attachment_id[:8]}.pdf"
+
         if filename and attachment_id:
+            if not mime_type or mime_type == "application/octet-stream":
+                guessed_type, _ = mimetypes.guess_type(filename)
+                if guessed_type:
+                    mime_type = guessed_type
             attachments.append({
                 "filename": filename,
                 "attachmentId": attachment_id,
-                "mimeType": mime_type,
+                "mimeType": mime_type or "application/octet-stream",
                 "size": size
             })
-            
+
         if "parts" in part:
             attachments.extend(_extract_attachments(part["parts"]))
     return attachments
@@ -165,7 +174,7 @@ def extract_email_content(raw_message: dict) -> dict:
     body     = _clean_text(body_raw)
     
     parts = payload.get("parts", [])
-    attachments = _extract_attachments(parts)
+    attachments = _extract_attachments(parts if parts else [payload])
 
     return {
         "id":      raw_message.get("id", ""),

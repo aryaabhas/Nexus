@@ -3,8 +3,10 @@ Emails router — fetch from Gmail, summarize, and store in FAISS / Pinecone.
 All routes are protected by Firebase ID token auth.
 """
 
+import asyncio
 import base64
 import json
+import mimetypes
 import os
 
 from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadFile
@@ -212,6 +214,10 @@ async def fetch_emails(
         details=f"Fetched {len(emails)} emails from Gmail inbox ({len(user_summaries)} summarized).",
         status="SUCCESS"
     )
+
+    # Auto-archive any new incoming attachments (e.g. PDFs) to Cloudflare R2 in the background
+    if any(e.get("attachments") for e in emails):
+        asyncio.create_task(_archive_parsed_attachments(uid, body.oauth_token, emails, skip_existing=True))
 
     # Return email list with full body for modal preview
     return {
@@ -619,6 +625,89 @@ class SyncAttachmentsRequest(BaseModel):
     max_emails: int = 30
 
 
+async def _archive_parsed_attachments(
+    uid: str,
+    oauth_token: str,
+    parsed_emails: list[dict],
+    skip_existing: bool = True,
+) -> int:
+    """
+    Download attachments from parsed Gmail messages and upload them to Cloudflare R2
+    under users/{uid}/incoming/, recording metadata in MongoDB.
+    """
+    synced_count = 0
+    existing_keys: set[str] = set()
+    if skip_existing:
+        try:
+            from db import r2_docs_collection
+            existing_keys = {
+                doc.get("key")
+                for doc in r2_docs_collection.find({"uid": uid, "direction": "incoming"}, {"_id": 0, "key": 1})
+                if doc.get("key")
+            }
+        except Exception:
+            pass
+
+    async with httpx.AsyncClient(timeout=20) as client:
+        for parsed in parsed_emails:
+            msg_id = parsed.get("id")
+            if not msg_id:
+                continue
+            sender = parsed.get("from", "")
+            subject = parsed.get("subject", "")
+            attachments = parsed.get("attachments", [])
+
+            for att in attachments:
+                att_id = att.get("attachmentId")
+                att_name = att.get("filename")
+                att_size = att.get("size", 0)
+                if not att_id or not att_name:
+                    continue
+
+                safe_name = os.path.basename(att_name)
+                expected_key = f"users/{uid}/incoming/{msg_id}_{safe_name}"
+                if skip_existing and expected_key in existing_keys:
+                    continue
+
+                mime_type = (att.get("mimeType") or "").strip()
+                if not mime_type or mime_type == "application/octet-stream":
+                    guessed_type, _ = mimetypes.guess_type(att_name)
+                    mime_type = guessed_type or "application/octet-stream"
+
+                try:
+                    resp = await client.get(
+                        f"https://gmail.googleapis.com/gmail/v1/users/me/messages/{msg_id}/attachments/{att_id}",
+                        headers={"Authorization": f"Bearer {oauth_token}"},
+                    )
+                    if resp.status_code == 200:
+                        raw_b64 = resp.json().get("data", "")
+                        f_bytes = base64.urlsafe_b64decode(raw_b64)
+                        r2_key = r2_service.upload_file_bytes(
+                            uid=uid,
+                            filename=f"{msg_id}_{safe_name}",
+                            file_bytes=f_bytes,
+                            content_type=mime_type,
+                            subfolder="incoming",
+                        )
+                        r2_service.record_document_metadata(
+                            uid=uid,
+                            key=r2_key,
+                            filename=att_name,
+                            direction="incoming",
+                            associated_email=sender,
+                            subject=subject,
+                            size_bytes=len(f_bytes) or att_size,
+                            content_type=mime_type,
+                            message_id=msg_id,
+                        )
+                        existing_keys.add(r2_key)
+                        synced_count += 1
+                except Exception as e_att:
+                    print(f"[R2SyncError] Error archiving attachment '{att_name}' on {msg_id}: {e_att}")
+
+    return synced_count
+
+
 @router.post("/documents/sync_inbox")
 async def sync_inbox_attachments(
     body: SyncAttachmentsRequest,
@@ -629,63 +718,32 @@ async def sync_inbox_attachments(
     and archive them directly to Cloudflare R2 under users/{uid}/incoming/.
     """
     uid = user.get("uid", "")
-    synced_count = 0
+    email_addr = user.get("email") or ""
     try:
         messages_meta = gmail_service.fetch_inbox_messages(body.oauth_token, max_results=body.max_emails)
+        parsed_emails = []
         for meta in messages_meta:
             msg_id = meta.get("id")
             if not msg_id:
                 continue
             try:
                 raw_msg = gmail_service.fetch_full_message(body.oauth_token, msg_id)
-                parsed = gmail_service.extract_email_content(raw_msg)
-                sender = parsed.get("from", "")
-                subject = parsed.get("subject", "")
-                attachments = parsed.get("attachments", [])
-
-                for att in attachments:
-                    att_id = att.get("attachmentId")
-                    att_name = att.get("filename")
-                    att_size = att.get("size", 0)
-                    if not att_id or not att_name:
-                        continue
-
-                    r2_key = f"users/{uid}/incoming/{msg_id}_{att_name}"
-
-                    async with httpx.AsyncClient() as client:
-                        resp = await client.get(
-                            f"https://gmail.googleapis.com/gmail/v1/users/me/messages/{msg_id}/attachments/{att_id}",
-                            headers={"Authorization": f"Bearer {body.oauth_token}"},
-                            timeout=20
-                        )
-                        if resp.status_code == 200:
-                            raw_b64 = resp.json().get("data", "")
-                            f_bytes = base64.urlsafe_b64decode(raw_b64)
-                            r2_service.upload_file_bytes(
-                                uid=uid,
-                                filename=f"{msg_id}_{att_name}",
-                                file_bytes=f_bytes,
-                                content_type=att.get("mimeType", "application/octet-stream"),
-                                subfolder="incoming"
-                            )
-                            r2_service.record_document_metadata(
-                                uid=uid,
-                                key=r2_key,
-                                filename=att_name,
-                                direction="incoming",
-                                associated_email=sender,
-                                subject=subject,
-                                size_bytes=len(f_bytes) or att_size,
-                                content_type=att.get("mimeType", "application/octet-stream"),
-                                message_id=msg_id
-                            )
-                            synced_count += 1
+                parsed_emails.append(gmail_service.extract_email_content(raw_msg))
             except Exception as e_inner:
                 print(f"[SyncError] Error on message {msg_id}: {e_inner}")
 
+        synced_count = await _archive_parsed_attachments(uid, body.oauth_token, parsed_emails, skip_existing=True)
+        log_service.add_log(
+            uid,
+            email_addr,
+            "R2_SYNC_ATTACHMENTS",
+            f"Archived {synced_count} new inbox attachments to Cloudflare R2.",
+            "SUCCESS",
+        )
         return {"status": "success", "synced": synced_count}
     except Exception as e:
         print(f"[R2SyncError] Failed to sync attachments: {e}")
+        log_service.add_log(uid, email_addr, "R2_SYNC_ATTACHMENTS", f"Failed to sync attachments: {e}", "ERROR")
         raise HTTPException(status_code=500, detail=f"Failed to sync attachments: {e}")
 
 
